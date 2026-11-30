@@ -125,10 +125,10 @@ let driveCss
         restore ())
 
     Api.createEffectOn read (fun value ->
-        let nextSuffix = CssAnimationRuntime.unitOf value
+        let number, nextSuffix = CssAnimationRuntime.numericToken value
 
         match suffix with
-        | Some expected -> CssAnimationRuntime.requireUnit expected value
+        | Some expected -> CssAnimationRuntime.checkSuffix expected nextSuffix
         | None -> ()
 
         if isNull active then
@@ -137,10 +137,6 @@ let driveCss
             active <- Anime.animatable (element, AnimatableParams().With(Ranvier.Css.RuntimeApi.customPropertyName property, settings))
             suffix <- Some nextSuffix
         else
-            let number, _ =
-                Ranvier.Css.RuntimeApi.tryNumericValue value
-                |> Option.get
-
             active.set (Ranvier.Css.RuntimeApi.customPropertyName property, number))
 
 /// <summary>Whether animations run in full or reduced to their end states: the portable <c>Ranvier.Anime.Reactive.MotionPolicy</c>.</summary>

@@ -160,7 +160,7 @@ type internal FrameSibling(definition:FrameTween,child:obj) =
 /// <summary>Source ordering and replacement geometry shared by standalone and same-parent playback nodes.</summary>
 module internal FrameSiblingComposition =
     /// <summary>Selects the latest live predecessor and overrides future nodes encountered by the source forward scan.</summary>
-    let select (nodes:ResizeArray<FrameSibling>) absoluteStart =
+    let private scan (nodes:ResizeArray<FrameSibling>) absoluteStart =
         let mutable selected:FrameSibling=null
         let mutable index=0
         while index<nodes.Count && nodes[index].AbsoluteStart<=absoluteStart do
@@ -171,6 +171,9 @@ module internal FrameSiblingComposition =
                     nodes[index].Override()
                     index<-index+1
         selected
+    let select (nodes:ResizeArray<FrameSibling>) maximum absoluteStart =
+        if nodes.Count > 0 && maximum < absoluteStart && not nodes[nodes.Count-1].Overridden then nodes[nodes.Count-1]
+        else scan nodes absoluteStart
     /// <summary>Inserts a replacement node, preserving overridden tail entries and source overlap/loop truncation.</summary>
     let add (nodes:ResizeArray<FrameSibling>) (node:FrameSibling) =
         let mutable previous=nodes.Count-1
@@ -214,6 +217,12 @@ type internal FrameSiblingTransaction internal
     (keys:struct(obj*string) array,groups:Dictionary<struct(obj*string),ResizeArray<FrameSibling>>,
      canWrite:unit -> bool,publish:Dictionary<struct(obj*string),ResizeArray<FrameSibling>> -> bool) =
     let child=obj()
+    let maxima = Dictionary<struct(obj*string),float>(FrameSiblingGroups.comparer)
+    do
+        for KeyValue(key,nodes) in groups do
+            let mutable maximum = Double.NegativeInfinity
+            for node in nodes do maximum <- max maximum node.AbsoluteStart
+            maxima[key] <- maximum
     let added=ResizeArray<FrameSibling>()
     let mutable finished=false
     let key property =
@@ -231,7 +240,7 @@ type internal FrameSiblingTransaction internal
         ensure()
         match groups.TryGetValue(key property) with
         | true,nodes ->
-            let selected=FrameSiblingComposition.select nodes absoluteStart
+            let selected=FrameSiblingComposition.select nodes maxima[key property] absoluteStart
             if isNull selected then None
             elif sampleStart.IsSome && (sampleStart.Value || selected.Repeats) && not(obj.ReferenceEquals(selected.Child,child)) then
                 let sampled=selected.SampleAt |> Option.bind(fun sample -> sample selected absoluteStart canWrite)
@@ -245,9 +254,10 @@ type internal FrameSiblingTransaction internal
         let nodes=
             match groups.TryGetValue key with
             | true,nodes -> nodes
-            | _ -> let nodes=ResizeArray<FrameSibling>() in groups.Add(key,nodes);nodes
+            | _ -> let nodes=ResizeArray<FrameSibling>() in groups.Add(key,nodes); maxima[key] <- Double.NegativeInfinity; nodes
         let node=FrameSibling(frame,child)
         FrameSiblingComposition.add nodes node
+        maxima[key] <- max maxima[key] frame.AbsoluteStart
         added.Add node
     /// <summary>Compiler hooks retain the pre-timing input tail and resolved-start selection as separate operations.</summary>
     member this.Compilation:FrameCompilationSiblings =

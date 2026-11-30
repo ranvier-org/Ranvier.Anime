@@ -506,20 +506,39 @@ type private FlipBoxTls =
 /// <summary>FLIP layout transitions over the host installed with <c>AnimeHost.Install</c>.</summary>
 [<RequireQualifiedAccess>]
 module Flip =
-    let private takeBox (node: Node) =
+    let private takeBoxes (targets: HTMLElement array) =
         let boxes = FlipBoxTls.Boxes
-        let mutable found = ValueNone
-        let mutable i = boxes.Count - 1
-        while i >= 0 do
-            let struct (weak, left, top) = boxes[i]
-            let mutable kept = Unchecked.defaultof<Node>
-            if not (weak.TryGetTarget(&kept)) then
-                boxes.RemoveAt i
-            elif found.IsNone && Portable.same kept node then
-                boxes.RemoveAt i
-                found <- ValueSome(struct (left, top))
-            i <- i - 1
-        found
+        if boxes.Count = 0 then Array.empty
+        else
+            let indices = Dictionary<Node,int>(boxes.Count, HashIdentity.Reference)
+            let nodes = Array.zeroCreate<Node> boxes.Count
+            for i = 0 to boxes.Count-1 do
+                let struct(weak,_,_) = boxes[i]
+                if weak.TryGetTarget(&nodes[i]) then indices[nodes[i]] <- i
+            let overrides = ResizeArray<struct(HTMLElement * float * float)>()
+            for element in targets do
+                let node = element :> Node
+                let mutable index = -1
+                match indices.TryGetValue node with
+                | true, i -> index <- i
+                | _ when indices.Count = 0 -> ()
+                | _ ->
+                    let mutable i = nodes.Length-1
+                    while i >= 0 && index < 0 do
+                        if not(isNull(box nodes[i])) && Portable.same nodes[i] node then index <- i
+                        i <- i-1
+                if index >= 0 then
+                    let struct(_,left,top) = boxes[index]
+                    overrides.Add(struct(element,left,top))
+                    indices.Remove nodes[index] |> ignore
+                    nodes[index] <- Unchecked.defaultof<Node>
+            let mutable kept = 0
+            for i = 0 to nodes.Length-1 do
+                if not(isNull(box nodes[i])) then
+                    boxes[kept] <- boxes[i]
+                    kept <- kept+1
+            boxes.RemoveRange(kept, boxes.Count-kept)
+            overrides.ToArray()
 
     // The layout properties other animations change themselves; an owned pass leaves them alone.
     let private visual =
@@ -553,10 +572,7 @@ module Flip =
                 let created =
                     Layout.create root services.Computed services.Scheduler (Some { options with Targets = Some targets }) None
 
-                for child in targets do
-                    match takeBox child with
-                    | ValueSome (struct (left, top)) -> created.StartFrom(child, left, top)
-                    | ValueNone -> ()
+                created.StartFromBatch(takeBoxes targets)
 
                 layout <- ValueSome created
 

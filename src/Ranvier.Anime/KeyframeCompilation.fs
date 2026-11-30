@@ -109,7 +109,7 @@ module internal KeyframeCompilation =
     type private LocalSibling(tween:FrameTween) =
         member _.Tween=tween
         member val Overridden=false with get,set
-    let private selectSibling (siblings:ResizeArray<LocalSibling>) start fallback =
+    let private scanSibling (siblings:ResizeArray<LocalSibling>) start fallback =
         let mutable candidate=fallback
         let mutable index=0
         while index<siblings.Count && siblings[index].Tween.AbsoluteStart<=start do
@@ -120,6 +120,10 @@ module internal KeyframeCompilation =
                     siblings[index].Overridden<-true
                     index<-index+1
         candidate
+    let private selectSibling (siblings:ResizeArray<LocalSibling>) maximum start fallback =
+        if siblings.Count > 0 && maximum < start && not siblings[siblings.Count-1].Overridden then
+            Some siblings[siblings.Count-1].Tween.Last
+        else scanSibling siblings start fallback
     let private addSibling (siblings:ResizeArray<LocalSibling>) (tween:FrameTween) =
         let mutable previous=siblings.Count-1
         while previous>=0 && (siblings[previous].Overridden || siblings[previous].Tween.AbsoluteStart>tween.AbsoluteStart) do previous<-previous-1
@@ -233,6 +237,7 @@ module internal KeyframeCompilation =
             let readOriginalLiteral()=match readOriginal with Some read -> read propertyIndex | None -> property.Original
             let original=lazy(decompose(readOriginalLiteral()))
             let siblings=ResizeArray<LocalSibling>()
+            let mutable maximum = Double.NegativeInfinity
             let mutable previous:Data option=None
             let mutable previousTween:FrameTween option=None
             let mutable previousEnd=0.
@@ -262,7 +267,7 @@ module internal KeyframeCompilation =
                             if replace then
                                 match parent with
                                 | Some _ -> parentSelected |> Option.map _.Last |> Option.orElse previous
-                                | None -> selectSibling siblings absoluteStart previous
+                                | None -> selectSibling siblings maximum absoluteStart previous
                             else previous
                         let explicitOriginal=
                             if parent.IsSome && frame.From.IsSome && frame.To.IsSome then Some(readOriginalLiteral())
@@ -301,7 +306,9 @@ module internal KeyframeCompilation =
                                 if replace then
                                     match parent with
                                     | Some parent -> parent.Register propertyIndex tween
-                                    | None -> addSibling siblings tween
+                                    | None ->
+                                        addSibling siblings tween
+                                        maximum <- max maximum absoluteStart
                                 if Double.IsNaN firstStart then firstStart<-start
                                 previous<-Some last
                                 previousTween<-Some tween

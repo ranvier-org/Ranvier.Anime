@@ -326,38 +326,40 @@ module Ease =
         finite "y1" y1
         finite "x2" x2
         finite "y2" y2
-        let ax = 1. - 3. * x2 + 3. * x1
-        let bx = 3. * x2 - 6. * x1
-        let cx = 3. * x1
-        let ay = 1. - 3. * y2 + 3. * y1
-        let by = 3. * y2 - 6. * y1
-        let cy = 3. * y1
-        let inline evalX t = ((ax * t + bx) * t + cx) * t
-        let inline evalY t = ((ay * t + by) * t + cy) * t
-        let samples = Array.init 257 (fun k -> evalX (float k * (1. / 256.)))
-        fun time ->
-            progress time
-            if time = 0. || time = 1. || (x1 = y1 && x2 = y2) then time
-            else
-                let mutable loIdx = 0
-                let mutable hiIdx = 256
-                let mutable midIdx = 128
-                let mutable iterations = 0
-                let mutable searching = true
-                while searching && iterations < 8 do
-                    midIdx <- (loIdx + hiIdx) >>> 1
-                    let difference = samples[midIdx] - time
-                    if difference > 0. then hiIdx <- midIdx else loIdx <- midIdx
-                    iterations <- iterations + 1
-                    searching <- abs difference > 0.0000001
-                let mutable current = float midIdx * (1. / 256.)
-                if searching then
-                    let mutable lower = float loIdx * (1. / 256.)
-                    let mutable upper = float hiIdx * (1. / 256.)
-                    while searching do
-                        current <- lower + (upper - lower) * 0.5
-                        let difference = evalX current - time
-                        if difference > 0. then upper <- current else lower <- current
+        if x1 = y1 && x2 = y2 then fun time -> progress time; time
+        else
+            let ax = 1. - 3. * x2 + 3. * x1
+            let bx = 3. * x2 - 6. * x1
+            let cx = 3. * x1
+            let ay = 1. - 3. * y2 + 3. * y1
+            let by = 3. * y2 - 6. * y1
+            let cy = 3. * y1
+            let inline evalX t = ((ax * t + bx) * t + cx) * t
+            let inline evalY t = ((ay * t + by) * t + cy) * t
+            let samples = Array.init 257 (fun k -> evalX (float k * (1. / 256.)))
+            fun time ->
+                progress time
+                if time = 0. || time = 1. then time
+                else
+                    let mutable loIdx = 0
+                    let mutable hiIdx = 256
+                    let mutable midIdx = 128
+                    let mutable iterations = 0
+                    let mutable searching = true
+                    while searching && iterations < 8 do
+                        midIdx <- (loIdx + hiIdx) >>> 1
+                        let difference = samples[midIdx] - time
+                        if difference > 0. then hiIdx <- midIdx else loIdx <- midIdx
                         iterations <- iterations + 1
-                        searching <- abs difference > 0.0000001 && iterations < 100
-                evalY current
+                        searching <- abs difference > 0.0000001
+                    let mutable current = float midIdx * (1. / 256.)
+                    if searching then
+                        let mutable lower = float loIdx * (1. / 256.)
+                        let mutable upper = float hiIdx * (1. / 256.)
+                        while searching do
+                            current <- lower + (upper - lower) * 0.5
+                            let difference = evalX current - time
+                            if difference > 0. then upper <- current else lower <- current
+                            iterations <- iterations + 1
+                            searching <- abs difference > 0.0000001 && iterations < 100
+                    evalY current

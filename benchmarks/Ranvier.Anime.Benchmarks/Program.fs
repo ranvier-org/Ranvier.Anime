@@ -25,9 +25,9 @@ let private mkProxy<'T> handler : 'T =
     (box p :?> BenchProxy).Handler <- handler
     p
 
-let private measure (name: string) (warmup: int) (samplesCount: int) (action: unit -> unit) : BenchResult =
+let private measurePrepared (name: string) (warmup: int) (samplesCount: int) (prepare: unit -> (unit -> unit)) : BenchResult =
     for _ in 1 .. warmup do
-        action ()
+        (prepare ()) ()
     GC.Collect()
     GC.WaitForPendingFinalizers()
     GC.Collect()
@@ -35,12 +35,13 @@ let private measure (name: string) (warmup: int) (samplesCount: int) (action: un
     let times = Array.zeroCreate<float> samplesCount
     let allocs = Array.zeroCreate<int64> samplesCount
     for i in 0 .. samplesCount - 1 do
+        let action = prepare ()
         let before = GC.GetAllocatedBytesForCurrentThread()
-        let sw = Stopwatch.StartNew()
+        let start = Stopwatch.GetTimestamp()
         action ()
-        sw.Stop()
+        let elapsed = Stopwatch.GetElapsedTime(start)
         let after = GC.GetAllocatedBytesForCurrentThread()
-        times[i] <- sw.Elapsed.TotalMilliseconds
+        times[i] <- elapsed.TotalMilliseconds
         allocs[i] <- after - before
 
     Array.Sort times
@@ -54,6 +55,8 @@ let private measure (name: string) (warmup: int) (samplesCount: int) (action: un
           MedianBytes = allocs[medIdx] }
     printfn "%-46s median %8.3f ms | p95 %8.3f ms | alloc %10d B" res.Name res.MedianMs res.P95Ms res.MedianBytes
     res
+
+let private measure name warmup samples action = measurePrepared name warmup samples (fun () -> action)
 
 let private mkStyleElement (initialTransform: string) =
     let styles = Dictionary<string, string>(StringComparer.Ordinal)
@@ -115,6 +118,82 @@ let private mkStyleElement (initialTransform: string) =
 [<EntryPoint>]
 let main argv =
     let results = ResizeArray<BenchResult>()
+
+    results.Add(measure "empty-action" 5 31 ignore)
+    results.Add(measure "identity-bezier-1000" 5 31 (fun () ->
+        for _ in 1..1000 do GC.KeepAlive(Ease.cubicBezier 0. 0. 1. 1.)))
+
+    for automatic in [false; true] do
+        let mutable now = 0.
+        let mutable pending : float -> unit = ignore
+        let lease = { new IDisposable with member _.Dispose() = pending <- ignore }
+        use host =
+            { new FrameScheduler with
+                member _.Now() = now
+                member _.Frame(callback) = pending <- callback; lease
+                member _.Timeout(_,_) = failwith "Unexpected timeout"
+                member _.Microtask(_) = failwith "Unexpected microtask"
+                member _.Dispose() = () }
+        let engine = EngineFrames.forScheduler host
+        engine.UseDefaultMainLoop <- automatic
+        let mutable admitted = 0
+        engine.AfterUpdate <- fun () -> admitted <- admitted + 1
+        use timer = new Timer(host, 1e9)
+        timer.Play() |> ignore
+        let name = if automatic then "automatic-1000-frames" else "manual-1000-frames"
+        results.Add(measure name 4 25 (fun () ->
+            let before = admitted
+            for _ in 1..1000 do
+                now <- now + 16.
+                if automatic then pending now else engine.Update()
+            if admitted - before <> 1000 then failwithf "Admitted %d frames" (admitted-before)))
+
+    for composition in [KeyframeComposition.Blend; KeyframeComposition.Replace] do
+        use host = new ManualFrameScheduler()
+        let bag = AnimatedObject ["x", AdaptedValue.Scalar 0.]
+        let specs = [| { Name = "x"; Steps = Array.init 1024 (float >> TweenStep.ToScalar) } |]
+        let options = Some { ComposedAnimationOptions.Default with Composition = composition; Autoplay = false }
+        results.Add(measurePrepared (sprintf "%A-teardown-1024" composition) 3 21 (fun () ->
+            let anim = Composed.animate host bag specs options
+            fun () -> anim.Cancel()))
+
+    do
+        use host = new ManualFrameScheduler()
+        let prop = NumericProperty((fun () -> 0.), ignore)
+        let frames = Array.init 1024 (float >> Keyframe.To)
+        let make () = Keyframes.Numeric(host, [|prop|], frames, duration=10240u,
+                                        options={KeyframeAnimationOptions.Default with Autoplay=false})
+        let mutable previous : IDisposable = null
+        try
+            results.Add(measurePrepared "keyframe-compile-1024" 3 21 (fun () ->
+                if not(isNull previous) then previous.Dispose()
+                fun () -> previous <- make()))
+        finally
+            if not(isNull previous) then previous.Dispose()
+
+    do
+        use host = new ManualFrameScheduler()
+        let spring = Spring()
+        let p = NumericProperty((fun () -> 0.), ignore)
+        results.Add(measure "supplied-spring-100-draggables" 3 21 (fun () ->
+            for _ in 1..100 do
+                use drag = new Draggable(host, p, p, releaseSpring=spring)
+                ()))
+
+    do
+        use host = new ManualFrameScheduler()
+        let levels = Array.init 12 (fun _ -> [|new Timeline(host); new Timeline(host)|])
+        try
+            for i in 1..levels.Length-1 do
+                for parent in levels[i] do
+                    for child in levels[i-1] do parent.Sync(child) |> ignore
+            results.Add(measurePrepared "sync-shared-dag-12-levels" 3 21 (fun () ->
+                let root = new Timeline(host)
+                fun () -> root.Sync(levels[11][0]) |> ignore
+                          (root :> IDisposable).Dispose()))
+        finally
+            for level in Array.rev levels do
+                for node in level do (node :> IDisposable).Dispose()
 
     // 1. Additive Blend across 16 concurrent animations & 64 channels over 60 Engine frames
     do
@@ -632,6 +711,12 @@ let main argv =
                     for k = 0 to 64 do
                         if Object.ReferenceEquals(el, domNodes[k]) then found <- compDecls[k]
                     found }
+        do
+            use layout = Layout.create domNodes[0] computedSvc host None None
+            let overrides = Array.init 64 (fun i -> struct(domNodes[i+1], float i, float -i))
+            results.Add(measure "flip-64-box-overrides" 4 25 (fun () ->
+                layout.StartFromBatch overrides))
+
         let mutable flipToggle = false
         results.Add(
             measure "autolayout-64-nodes-capture-and-30-frames" 3 15 (fun () ->
