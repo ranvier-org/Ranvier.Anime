@@ -801,10 +801,8 @@ Definition finish_scope_refresh {A : Type} (expected : nat) (rebuild : A -> A)
   let '((generation, epoch), log) := state in
   if Nat.eqb expected generation then ((generation, rebuild epoch), log) else state.
 
-(**md **A nested refresh keeps its replacement owner and registrations while the outer
-refresh finishes the retiring epoch.** Reentry may occur at any split of the old
-teardown sequence. Every remaining old callback runs in order after the nested trace,
-and the superseded outer constructor cannot change the replacement. *)
+(**md **A nested refresh keeps its replacement owner and registrations while the outer refresh finishes the retiring epoch.**
+Reentry may occur at any split of the old teardown sequence. Every remaining old callback runs in order after the nested trace, and the superseded outer constructor cannot change the replacement. *)
 Theorem scope_refresh_detached_trace_preserves_replacement :
   forall {A : Type} resources cleanups owner index nested expected current
          (replacement : A) rebuild,
