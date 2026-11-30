@@ -19,6 +19,12 @@ open Ranvier.View.Template
 type MotionSlot internal () =
     let mutable running: ITickable = null
     let mutable closed = false
+    let mutable generation = 0
+
+    let cancelRunning () =
+        let previous = running
+        running <- null
+        if not (isNull previous) then previous.Cancel()
 
     /// <summary>The latest animation played, or null before the first play and after a stop.</summary>
     member _.Running = running
@@ -27,25 +33,25 @@ type MotionSlot internal () =
     member _.Playing = not (isNull running) && not running.Completed && not running.Cancelled
 
     /// <summary>
-    /// Cancels the running animation, then plays the one <c>start</c> creates while the instance is live; after its
-    /// disposal the slot is closed and <c>Play</c> only cancels.
+    /// Cancels the running animation, then calls <c>start</c> while the slot is live. A stop, replacement or disposal
+    /// during the factory supersedes the play. After disposal, the factory is skipped.
     /// </summary>
-    member this.Play(start: unit -> #ITickable) =
-        this.Stop()
-
+    member _.Play(start: unit -> #ITickable) =
         if not closed then
-            let next = start () :> ITickable
-
-            if not (isNull running) && not (obj.ReferenceEquals(running, next)) then
-                running.Cancel()
-
-            running <- next
+            generation <- generation + 1
+            let request = generation
+            cancelRunning ()
+            if not closed && generation = request then
+                let next = start () :> ITickable
+                if not closed && generation = request then
+                    running <- next
+                elif not (isNull next) && not (obj.ReferenceEquals(running, next)) && not next.Cancelled then
+                    next.Cancel()
 
     /// <summary>Cancels the running animation at its current values.</summary>
     member _.Stop() =
-        if not (isNull running) then
-            running.Cancel()
-            running <- null
+        generation <- generation + 1
+        cancelRunning ()
 
     member internal this.Close() =
         closed <- true

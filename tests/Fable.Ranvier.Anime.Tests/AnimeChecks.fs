@@ -284,6 +284,50 @@ let private trackRestores (clock: Clock) =
     advance clock 1100.
     equal 1 completions
 
+[<Emit("({ get progress() { return $0(); }, paused: true, completed: false })")>]
+let private playbackSource (read: unit -> float) : JSAnimation = jsNative
+
+let private trackDisposalOrder (_: Clock) =
+    use graph = new Graph ()
+    let calls = ResizeArray<string>()
+
+    let animation =
+        playbackSource (fun () ->
+            calls.Add "read"
+            0.)
+
+    let original = fun (_: JSAnimation) -> calls.Add "original"
+    let replacement = fun (_: JSAnimation) -> calls.Add "replacement"
+    animation.onUpdate <- original
+
+    let subscribe () =
+        graph.Run (fun () ->
+            Api.createRoot (fun owner ->
+                Reactive.track animation |> ignore
+                owner))
+
+    let expectUpdate expected =
+        calls.Clear ()
+        animation.onUpdate animation
+        equal expected (List.ofSeq calls)
+
+    let first = subscribe ()
+    let second = subscribe ()
+    expectUpdate [ "original"; "read"; "read" ]
+    graph.Run (fun () -> first.Dispose ())
+    expectUpdate [ "original"; "read" ]
+    graph.Run (fun () -> second.Dispose ())
+    equal true (obj.ReferenceEquals (animation.onUpdate, original))
+    expectUpdate [ "original" ]
+
+    let beforeReplacement = subscribe ()
+    animation.onUpdate <- replacement
+    let afterReplacement = subscribe ()
+    graph.Run (fun () -> beforeReplacement.Dispose ())
+    expectUpdate [ "replacement"; "read" ]
+    graph.Run (fun () -> afterReplacement.Dispose ())
+    equal true (obj.ReferenceEquals (animation.onUpdate, replacement))
+
 let private scrubSeeks (clock: Clock) =
     use graph = new Graph ()
     let el = element ()
@@ -401,6 +445,7 @@ let cases: (string * (Clock -> JS.Promise<unit>)) array =
         "track publishes progress, running and completion as memos", synchronous trackPlayback
         "track reports a paused tickable as not running", synchronous trackPause
         "track restores its callbacks on disposal and keeps callbacks assigned since", synchronous trackRestores
+        "track removes overlapping subscriptions independently across callback replacements", synchronous trackDisposalOrder
         "scrub seeks to the signal's progress", synchronous scrubSeeks
         "drive animates the property to the signal's value", synchronous driveAnimates
         "policy defaults to Full without matchMedia and is shared and writable", synchronous policyDefaults

@@ -16,6 +16,56 @@ let private domProxy<'t> handler =
 let private close actual expected msg =
     Expect.isLessThanOrEqual (abs (actual - expected)) 1e-6 msg
 
+let private createWaapi onComplete =
+    let mutable currentTime: DoubleOrCSSNumericValue option = None
+    let webAnim =
+        domProxy<WebAnimation> (fun m args ->
+            match m.Name with
+            | "get_currentTime" -> box currentTime
+            | "set_currentTime" ->
+                currentTime <- unbox<DoubleOrCSSNumericValue option> args[0]
+                null
+            | "set_playbackRate" | "pause" | "play" | "commitStyles" | "cancel" -> null
+            | other -> failwith other)
+    // AnimationService.Finished settles once, for the finished promise current at the call.
+    let finished = ResizeArray<ResourceOutcome<WebAnimation> -> unit>()
+    let animations =
+        domProxy<AnimationService> (fun m args ->
+            match m.Name with
+            | "Finished" ->
+                finished.Add(unbox<ResourceOutcome<WebAnimation> -> unit> args[1])
+                box (domProxy<ResourceOperation<WebAnimation>> (fun op _ ->
+                    match op.Name with
+                    | "Dispose" | "Cancel" -> null
+                    | other -> failwith other))
+            | other -> failwith other)
+    let style =
+        domProxy<CSSStyleProperties> (fun m _ ->
+            match m.Name with
+            | "getPropertyValue" | "removeProperty" -> box ""
+            | "setProperty" -> null
+            | other -> failwith other)
+    let mutable el = Unchecked.defaultof<HTMLElement>
+    el <-
+        domProxy<HTMLElement> (fun m args ->
+            match m.Name with
+            | "get_style" -> box style
+            | "get_ownerDocument" -> null
+            | "animate" -> box webAnim
+            | "isSameNode" -> box (Object.ReferenceEquals(args[0], el))
+            | "getAttribute" | "removeAttribute" -> null
+            | other -> failwith other)
+    let anim =
+        Waapi.animate
+            (el :> Element)
+            { WaapiAnimationOptions.Default with
+                Properties = [| "opacity", WaapiValue.Scalar 0.5 |]
+                Duration = Some(fun _ _ _ -> 100.)
+                OnComplete = onComplete
+                Autoplay = false
+                Animations = Some animations }
+    anim, finished, webAnim
+
 let tests =
     testList
         "proof-lifted regression suite (#24-#29, #37-#41)"
@@ -605,54 +655,42 @@ let tests =
                 morphFollower.Revert()
                 Expect.equal srcAttrs["d"] "M0 0 L100 0" "Follow.morph Revert restores initial shape"
 
+            testCase "WAAPI muted endpoint keeps early and late observers pending until replay or disposal"
+            <| fun _ ->
+                for replay in [ false; true ] do
+                    let mutable callbacks = 0
+                    let animation, _, _ = createWaapi (fun _ -> callbacks <- callbacks + 1)
+                    use anim = animation
+                    let early = anim.ThenResult(fun _ -> 1)
+                    anim.Seek(anim.Duration, true) |> ignore
+                    let late = anim.ThenResult(fun _ -> 2)
+                    Expect.isTrue anim.Completed "the playhead reached its endpoint"
+                    Expect.isFalse (early.IsCompleted || late.IsCompleted) "the muted endpoint has no observable completion"
+                    if replay then
+                        anim.Restart().Complete() |> ignore
+                        Expect.isTrue (early.IsCompletedSuccessfully && late.IsCompletedSuccessfully) "replay releases both observers"
+                        Expect.equal callbacks 1 "only replay emitted completion"
+                    else
+                        (anim :> IDisposable).Dispose()
+                        Expect.isTrue (early.IsCanceled && late.IsCanceled && anim.AsTask().IsCanceled) "disposal cancels every observer"
+                        Expect.equal callbacks 0 "disposal stays silent"
+
+            testCase "WAAPI propagates the completion hook exception after settling observers"
+            <| fun _ ->
+                let failure = InvalidOperationException("completion hook")
+                let animation, _, _ = createWaapi (fun _ -> raise failure)
+                use anim = animation
+                let early = anim.AsTask()
+                let observed =
+                    try anim.Complete() |> ignore; None
+                    with error -> Some error
+                Expect.isTrue (observed |> Option.exists (fun error -> obj.ReferenceEquals(error, failure))) "the original error propagates"
+                Expect.isTrue (early.IsCompletedSuccessfully && anim.AsTask().IsCompletedSuccessfully) "observers agree on the finished animation"
+
             testCase "#40 follow-up: Waapi Restart with Persist=false observes the finished promise current after the restart"
             <| fun _ ->
-                let mutable currentTime: DoubleOrCSSNumericValue option = None
-                let webAnim =
-                    domProxy<WebAnimation> (fun m args ->
-                        match m.Name with
-                        | "get_currentTime" -> box currentTime
-                        | "set_currentTime" ->
-                            currentTime <- unbox<DoubleOrCSSNumericValue option> args[0]
-                            null
-                        | "set_playbackRate" | "pause" | "play" | "commitStyles" | "cancel" -> null
-                        | other -> failwith other)
-                // AnimationService.Finished settles once, for the finished promise current at the call.
-                let finished = ResizeArray<ResourceOutcome<WebAnimation> -> unit>()
-                let animations =
-                    domProxy<AnimationService> (fun m args ->
-                        match m.Name with
-                        | "Finished" ->
-                            finished.Add(unbox<ResourceOutcome<WebAnimation> -> unit> args[1])
-                            box (domProxy<ResourceOperation<WebAnimation>> (fun op _ ->
-                                match op.Name with
-                                | "Dispose" | "Cancel" -> null
-                                | other -> failwith other))
-                        | other -> failwith other)
-                let style =
-                    domProxy<CSSStyleProperties> (fun m _ ->
-                        match m.Name with
-                        | "getPropertyValue" | "removeProperty" -> box ""
-                        | "setProperty" -> null
-                        | other -> failwith other)
-                let mutable el = Unchecked.defaultof<HTMLElement>
-                el <-
-                    domProxy<HTMLElement> (fun m args ->
-                        match m.Name with
-                        | "get_style" -> box style
-                        | "get_ownerDocument" -> null
-                        | "animate" -> box webAnim
-                        | "isSameNode" -> box (Object.ReferenceEquals(args[0], el))
-                        | "getAttribute" | "removeAttribute" -> null
-                        | other -> failwith other)
-                use anim =
-                    Waapi.animate
-                        (el :> Element)
-                        { WaapiAnimationOptions.Default with
-                            Properties = [| "opacity", WaapiValue.Scalar 0.5 |]
-                            Duration = Some(fun _ _ _ -> 100.)
-                            Autoplay = false
-                            Animations = Some animations }
+                let anim, finished, webAnim = createWaapi ignore
+                use anim = anim
                 Expect.equal finished.Count 1 "construction observes the first finished promise"
                 finished[0] (ResourceOutcome.Succeeded webAnim)
                 Expect.isTrue anim.Completed "the first finish completes the animation"

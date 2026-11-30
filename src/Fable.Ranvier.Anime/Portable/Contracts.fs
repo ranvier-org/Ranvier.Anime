@@ -144,6 +144,9 @@ module internal BrowserEase =
             else
                 1. - (2. - 2. * t) ** power / 2.
 
+    [<Emit("Object.freeze($0)")>]
+    let private freeze (names: string array) : string array = jsNative
+
     let layoutProperties =
         [|
             "opacity"
@@ -155,6 +158,7 @@ module internal BrowserEase =
             "filter"
             "clip-path"
         |]
+        |> freeze
 
 /// <summary>Timing for an animation: duration in milliseconds, easing and value modifier.</summary>
 [<NoEquality; NoComparison>]
@@ -215,7 +219,7 @@ type LayoutOptions =
             Duration = fun _ -> 350.
             Delay = fun _ -> 0.
             Ease = BrowserEase.inOutPower 3.5
-            Properties = BrowserEase.layoutProperties
+            Properties = Array.copy BrowserEase.layoutProperties
             Extra = null
         }
 

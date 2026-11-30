@@ -55,8 +55,17 @@ module private SpringMath =
             elif s.DampingRatio = 1. then
                 scaledExp (1. + s.Coefficient * time) (-time * s.NaturalFrequency)
             else
-                (scaledExp (1. + s.Coefficient) (s.OverdampedSlowRate * time) +
-                 scaledExp (1. - s.Coefficient) (s.OverdampedFastRate * time)) * 0.5
+                let slow = 1. + s.Coefficient
+                let fast = 1. - s.Coefficient
+                let fastExponent = s.OverdampedFastRate * time
+                let sum = scaledExp slow (s.OverdampedSlowRate * time) + scaledExp fast fastExponent
+                if Double.IsNaN sum then
+                    // At negative times both terms can overflow with opposite signs. Factor out the faster exponential.
+                    let relativeSlow = Math.Exp((s.OverdampedSlowRate - s.OverdampedFastRate) * time)
+                    let factor = (fast + slow * relativeSlow) * 0.5
+                    if factor = 0. then 0.
+                    else Math.CopySign(Math.Exp(fastExponent + Math.Log(abs factor)), factor)
+                else sum * 0.5
         clampFinite (1. - displacement)
 
     let physicalFromPerceived (s: byref<SolverState>) =

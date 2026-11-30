@@ -87,7 +87,7 @@ let run (host: WebCoreHost) (scheduler: FrameScheduler) =
                          Autoplay = false
                          Ease = Some (WaapiEase.Named "linear")
                          Duration = Some (fun _ i _ -> float ((i + 1) * 20))
-                         Properties = [| "translate", WaapiValue.ByTarget (fun _ i _ -> WaapiValue.Css (sprintf "%dpx" ((i + 1) * 40))) |] }
+                         Properties = [| "translate", WaapiValue.ByTarget (fun _ i _ -> WaapiValue.Css (((i + 1) * 40).ToString(Globalization.CultureInfo.InvariantCulture) + "px")) |] }
                         .WithStaggerDelay(StaggerValue.Step 5.))
             require "staggered WAAPI computes max total duration" (abs (anim.Duration - 95.) < 1e-6)
             anim.Seek(20.).CommitStyles() |> ignore

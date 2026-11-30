@@ -138,6 +138,14 @@ let rec seq start = function
 | O -> Nil
 | S len0 -> Cons (start, (seq (S start) len0))
 
+(** val existsb : ('a1 -> bool) -> 'a1 list -> bool **)
+
+let rec existsb f = function
+| Nil -> False
+| Cons (a, l0) -> (match f a with
+                   | True -> True
+                   | False -> existsb f l0)
+
 (** val filter : ('a1 -> bool) -> 'a1 list -> 'a1 list **)
 
 let rec filter f = function
@@ -507,7 +515,15 @@ let total_duration cfg =
 (** val sample_bounded_time : timing_cfg -> z -> z **)
 
 let sample_bounded_time cfg raw_t =
-  clamp_z Z0 (total_duration cfg) (Z.sub raw_t cfg.tc_delay)
+  let lower = Z.opp cfg.tc_delay in
+  let duration = total_duration cfg in
+  let elapsed = Z.sub raw_t cfg.tc_delay in
+  (match Z.gtb lower duration with
+   | True ->
+     (match Z.ltb elapsed lower with
+      | True -> lower
+      | False -> duration)
+   | False -> clamp_z lower duration elapsed)
 
 (** val sample_direction : bool -> bool -> nat -> bool **)
 
@@ -521,9 +537,14 @@ let sample_direction reversed alternate iter_idx =
 
 let advance_clock_anchor last_tick now frame_dur =
   let elapsed = Z.sub now last_tick in
-  (match Z.ltb elapsed frame_dur with
-   | True -> last_tick
-   | False -> Z.sub now (Z.modulo elapsed frame_dur))
+  (match Z.leb frame_dur elapsed with
+   | True -> Z.sub now (Z.modulo elapsed frame_dur)
+   | False ->
+     (match Z.leb (Z.mul (Zpos (XO (XO XH))) frame_dur)
+              (Z.add (Z.mul (Zpos (XO (XO XH))) elapsed)
+                (Z.min frame_dur (Zpos (XO (XO (XO (XO XH))))))) with
+      | True -> now
+      | False -> last_tick))
 
 (** val insert_priority :
     z -> nat -> (z, nat) prod list -> (z, nat) prod list **)
@@ -719,12 +740,16 @@ let edge_scroll_safe min_b max_b pad_lo pad_hi thresh speed v =
   match Z.leb thresh Z0 with
   | True -> Z0
   | False ->
-    let neg =
-      Z.mul (Z.min Z0 (Z.max (Z.opp thresh) (Z.add (Z.sub v min_b) pad_lo)))
-        speed
+    let pixels = fun distance ->
+      Z.div
+        (Z.add (Z.mul (Z.mul (Zpos (XO (XO (XI (XO XH))))) distance) speed)
+          thresh)
+        (Z.mul (Zpos (XO XH)) thresh)
     in
-    let pos =
-      Z.mul (Z.max Z0 (Z.min thresh (Z.sub (Z.sub v max_b) pad_hi))) speed
+    let neg =
+      pixels (Z.min Z0 (Z.max (Z.opp thresh) (Z.add (Z.sub v min_b) pad_lo)))
+    in
+    let pos = pixels (Z.max Z0 (Z.min thresh (Z.sub (Z.sub v max_b) pad_hi)))
     in
     (match negb (Z.eqb neg Z0) with
      | True -> neg
@@ -809,31 +834,51 @@ let rec revert_snapshots_reverse cur = function
 type motion_slot = { ms_closed : bool; ms_running : nat option;
                      ms_cancelled : nat list }
 
-(** val slot_play : nat -> motion_slot -> motion_slot **)
+(** val slot_stop : motion_slot -> motion_slot **)
 
-let slot_play next_id s =
-  match s.ms_closed with
-  | True ->
-    { ms_closed = True; ms_running = None; ms_cancelled = (Cons (next_id,
-      s.ms_cancelled)) }
-  | False ->
-    let cancelled' =
-      match s.ms_running with
-      | Some prev -> Cons (prev, s.ms_cancelled)
-      | None -> s.ms_cancelled
-    in
-    { ms_closed = False; ms_running = (Some next_id); ms_cancelled =
-    cancelled' }
-
-(** val slot_close : motion_slot -> motion_slot **)
-
-let slot_close s =
+let slot_stop s =
   let cancelled' =
     match s.ms_running with
     | Some prev -> Cons (prev, s.ms_cancelled)
     | None -> s.ms_cancelled
   in
-  { ms_closed = True; ms_running = None; ms_cancelled = cancelled' }
+  { ms_closed = s.ms_closed; ms_running = None; ms_cancelled = cancelled' }
+
+(** val slot_close : motion_slot -> motion_slot **)
+
+let slot_close s =
+  { ms_closed = True; ms_running = None; ms_cancelled =
+    (slot_stop s).ms_cancelled }
+
+(** val slot_finish : nat -> nat -> nat -> motion_slot -> motion_slot **)
+
+let slot_finish request current next_id s =
+  match match negb s.ms_closed with
+        | True -> Nat.eqb request current
+        | False -> False with
+  | True ->
+    { ms_closed = False; ms_running = (Some next_id); ms_cancelled =
+      s.ms_cancelled }
+  | False ->
+    let owned =
+      match s.ms_running with
+      | Some id -> Nat.eqb next_id id
+      | None -> False
+    in
+    (match match owned with
+           | True -> True
+           | False -> existsb (Nat.eqb next_id) s.ms_cancelled with
+     | True -> s
+     | False ->
+       { ms_closed = s.ms_closed; ms_running = s.ms_running; ms_cancelled =
+         (Cons (next_id, s.ms_cancelled)) })
+
+(** val slot_play : nat -> motion_slot -> motion_slot **)
+
+let slot_play next_id s =
+  match s.ms_closed with
+  | True -> s
+  | False -> slot_finish O O next_id (slot_stop s)
 
 (** val insert_prio_seq :
     (z, nat) prod list -> (z, nat) prod list -> (z, nat) prod list **)

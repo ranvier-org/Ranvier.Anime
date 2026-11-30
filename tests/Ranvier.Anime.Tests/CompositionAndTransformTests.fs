@@ -157,33 +157,58 @@ let tests =
             Expect.equal (target.GetNumber "y") 150. "the adapter's replacement keeps the next property"
             Expect.equal animation.CurrentTime 60. "animation playhead stays in place"
 
-        testCase "soft timeline revert preserves its first failure and finishes restoring the other children" <| fun _ ->
+        testCase "default animation revert restores remaining properties and cancels after adapter failure" <| fun _ ->
             use host = new ManualFrameScheduler()
-            use timeline = Composed.createTimeline host None (Some false)
             let target = AnimatedObject [ "x", AdaptedValue.Scalar 2.; "y", AdaptedValue.Scalar 3. ]
             let registry = AdapterRegistry()
             let adapter = registry.Register().RegisterTypeAdapter<AnimatedObject>(fun _ -> true)
+            let failure = InvalidOperationException("restore x")
             let mutable restoring = false
-            let failure = InvalidOperationException("adapter restore failed")
-            let specs = [| PropertySpec.Scalar("y", 80.) |]
             adapter.RegisterScalar<AnimatedObject>("x", (fun t -> t.GetNumber "x"), fun t value _ ->
-                if restoring then
-                    Expect.throwsT<InvalidOperationException> (fun () -> timeline.Add([| box t |], specs) |> ignore)
-                        "a restoring timeline cannot publish a child"
-                    raise failure
+                if restoring then raise failure
                 t.SetNumber("x", value))
             let options = { ComposedAnimationOptions.Default with Registry = Some registry; Duration = 100.; Ease = id }
-            timeline.Add([| box target |], specs, options = options) |> ignore
-            timeline.Add([| box target |], [| PropertySpec.Scalar("x", 90.) |], options = options, position = TimelinePosition.At 0.) |> ignore
-            timeline.Seek(60.) |> ignore
+            use animation = Composed.animate host target [| PropertySpec.Scalar("x", 80.); PropertySpec.Scalar("y", 90.) |] (Some options)
+            animation.Seek 60. |> ignore
+            let waiter = animation.AsTask()
             restoring <- true
             let observed =
-                try timeline.Revert(false) |> ignore; None
+                try animation.Revert() |> ignore; None
                 with error -> Some error
-            Expect.isTrue (observed |> Option.exists (fun error -> obj.ReferenceEquals(failure, error))) "first exception is propagated"
-            Expect.equal (target.GetNumber "y") 3. "the earlier child still restores after the failing adapter"
-            Expect.isTrue timeline.Cancelled "the timeline ends despite the failed restoration"
-            Expect.isFalse timeline.HasChildren "both children are released"
+            Expect.isTrue (observed |> Option.exists (fun error -> obj.ReferenceEquals(error, failure))) "the original failure propagates"
+            Expect.equal (target.GetNumber "y") 3. "the other property restores"
+            Expect.isTrue (animation.Cancelled && waiter.IsCanceled) "cancellation releases the pending observer"
+
+        for rewind in [ false; true ] do
+            testCase (sprintf "timeline revert (rewind=%b) preserves its first failure and finishes restoring the other children" rewind) <| fun _ ->
+                use host = new ManualFrameScheduler()
+                use timeline = Composed.createTimeline host None (Some false)
+                let target = AnimatedObject [ "x", AdaptedValue.Scalar 2.; "y", AdaptedValue.Scalar 3. ]
+                let registry = AdapterRegistry()
+                let adapter = registry.Register().RegisterTypeAdapter<AnimatedObject>(fun _ -> true)
+                let mutable restoring = false
+                let failure = InvalidOperationException("adapter restore failed")
+                let specs = [| PropertySpec.Scalar("y", 80.) |]
+                adapter.RegisterScalar<AnimatedObject>("x", (fun t -> t.GetNumber "x"), fun t value _ ->
+                    if restoring then
+                        Expect.throwsT<InvalidOperationException> (fun () -> timeline.Add([| box t |], specs) |> ignore)
+                            "a restoring timeline cannot publish a child"
+                        raise failure
+                    t.SetNumber("x", value))
+                let options = { ComposedAnimationOptions.Default with Registry = Some registry; Duration = 100.; Ease = id }
+                timeline.Add([| box target |], specs, options = options) |> ignore
+                timeline.Add([| box target |], [| PropertySpec.Scalar("x", 90.) |], options = options, position = TimelinePosition.At 0.) |> ignore
+                timeline.Seek(60.) |> ignore
+                restoring <- true
+                let observed =
+                    try
+                        if rewind then timeline.Revert() |> ignore else timeline.Revert(false) |> ignore
+                        None
+                    with error -> Some error
+                Expect.isTrue (observed |> Option.exists (fun error -> obj.ReferenceEquals(failure, error))) "first exception is propagated"
+                Expect.equal (target.GetNumber "y") 3. "the earlier child still restores after the failing adapter"
+                Expect.isTrue timeline.Cancelled "the timeline ends despite the failed restoration"
+                Expect.isFalse timeline.HasChildren "both children are released"
 
         testCase "composed timeline hands off at the end of child delay in both seek directions" <| fun _ ->
             use host = new ManualFrameScheduler()

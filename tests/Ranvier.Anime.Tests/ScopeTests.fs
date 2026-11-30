@@ -75,6 +75,43 @@ let scopeLifecycleTests =
             Expect.isFalse owners[1].IsDisposed "new owner live"
             scope.Revert()
             Expect.isTrue owners[1].IsDisposed "new owner ended"
+        testCase "refresh during resource teardown preserves the replacement epoch" <| fun _ ->
+            use graph = new Graph()
+            use active = graph.Activate()
+            use scope = new Scope()
+            let trace = ResizeArray<string>()
+            let owners = ResizeArray<Owner>()
+            scope.Add(fun s ->
+                let run = owners.Count
+                let owner = Api.getOwner()
+                owners.Add owner
+                owner.OnCleanup(Action(fun () -> trace.Add $"owner {run}"))
+                s.Register(fun () -> trace.Add $"resource {run}")
+                if run = 0 then
+                    s.Register(fun () ->
+                        s.Refresh() |> ignore
+                        trace.Add "nested refresh returned")
+                Some(fun () -> trace.Add $"cleanup {run}")) |> ignore
+            scope.Refresh() |> ignore
+            Expect.sequenceEqual trace ["nested refresh returned"; "resource 0"; "cleanup 0"; "owner 0"]
+                "only the outer refresh drains the retiring epoch in reverse teardown order"
+            Expect.equal owners.Count 2 "only the nested refresh reconstructs"
+            Expect.isFalse owners[1].IsDisposed "replacement owner is live"
+            scope.Revert()
+            Expect.sequenceEqual (trace |> Seq.skip 4) ["resource 1"; "cleanup 1"; "owner 1"]
+                "replacement teardown waits for final revert"
+        testCase "resources created by a teardown callback use the new regular owner" <| fun _ ->
+            use graph = new Graph()
+            use active = graph.Activate()
+            use scope = new Scope()
+            let mutable released = 0
+            scope.Register(fun () ->
+                scope.Execute(fun _ ->
+                    Api.getOwner().OnCleanup(Action(fun () -> released <- released + 1))))
+            scope.Refresh() |> ignore
+            Expect.equal released 0 "the new attachment survives the refresh"
+            scope.Revert()
+            Expect.equal released 1 "final revert releases the attachment once"
         testCase "parent owner disposal reverts scope and prevents later callbacks" <| fun _ ->
             use graph = new Graph()
             use active = graph.Activate()

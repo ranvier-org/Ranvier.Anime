@@ -80,13 +80,28 @@ if(process.argv[2]==='--case'){
   if(step.op==='down')draggable.handleDown(event());
   else if(step.op==='move')draggable.handleMove(event(step.x,step.y));
   else if(step.op==='up')draggable.handleUp();
-  else if(step.op==='disable')draggable.disable();
+  else if(step.op==='disable'){
+   draggable.disable();
+   if(process.argv.includes('--pause-pointer'))draggable.updateTicker.pause();
+  }
   else if(step.op==='enable')draggable.enable();
   else{clock+=step.after;engine.update()}
   return{step,clock,state:capture(),events:[...events]};
  });
  draggable.revert();clock+=17;engine.update();
  process.stdout.write(JSON.stringify({...fixture,initialCoordinates:fixture.initial,initial,samples}));
+}else if(process.argv[2]==='--pause-pointer'){
+ assert.equal(git('rev-parse','HEAD'),'2c9cf8ea00329f6768c7d7902252ed977d75ce42');
+ assert.equal(git('status','--porcelain'),'');
+ const result={};
+ for(const name of ['disableBeforeFrame','disableAfterFrame']){
+  const index=cases.findIndex(fixture=>fixture.name===name);
+  const capture=(...args)=>JSON.parse(execFileSync(process.execPath,[script,'--case',String(index),...args],{encoding:'utf8'})).samples;
+  const baseline=capture(), paused=capture('--pause-pointer');
+  result[name]=Object.fromEntries(paused.flatMap((sample,index)=>
+   JSON.stringify(sample)===JSON.stringify(baseline[index])?[]:[[index,sample]]));
+ }
+ writeFileSync(resolve(lane,'../tests/reference/release-pause-pointer.json'),JSON.stringify(result,null,2)+'\n');
 }else{
  assert.equal(git('rev-parse','HEAD'),'2c9cf8ea00329f6768c7d7902252ed977d75ce42');assert.equal(git('status','--porcelain'),'');
  const fixtures=cases.map((_,index)=>JSON.parse(execFileSync('rtk',['proxy',process.execPath,script,'--case',String(index)],{encoding:'utf8',maxBuffer:8*1024*1024})));

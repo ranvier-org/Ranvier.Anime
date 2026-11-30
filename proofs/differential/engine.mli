@@ -56,6 +56,8 @@ val map : ('a1 -> 'a2) -> 'a1 list -> 'a2 list
 
 val seq : nat -> nat -> nat list
 
+val existsb : ('a1 -> bool) -> 'a1 list -> bool
+
 val filter : ('a1 -> bool) -> 'a1 list -> 'a1 list
 
 type positive =
@@ -205,9 +207,13 @@ val revert_snapshots_reverse : z option -> z option list -> z option
 type motion_slot = { ms_closed : bool; ms_running : nat option;
                      ms_cancelled : nat list }
 
-val slot_play : nat -> motion_slot -> motion_slot
+val slot_stop : motion_slot -> motion_slot
 
 val slot_close : motion_slot -> motion_slot
+
+val slot_finish : nat -> nat -> nat -> motion_slot -> motion_slot
+
+val slot_play : nat -> motion_slot -> motion_slot
 
 val insert_prio_seq :
   (z, nat) prod list -> (z, nat) prod list -> (z, nat) prod list

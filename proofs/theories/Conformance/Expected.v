@@ -24,3 +24,7 @@ Definition exp_S08 := (60%Z, (@None Z), 120%Z).
 Definition exp_S09 := ((-60)%Z, (-30)%Z, 0%Z, (2, true)).
 
 Definition exp_S10 := (0, (@None Z), (true, (@None nat))).
+
+Definition exp_S11 := ((-5)%Z, (-5)%Z, (-10)%Z, (0, false)).
+
+Definition exp_S12 := ([0%Z], ([1%Z], [1%Z]), 0%Z, (-1)%Z).

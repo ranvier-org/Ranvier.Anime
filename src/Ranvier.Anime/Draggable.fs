@@ -247,9 +247,8 @@ type Draggable(scheduler:FrameScheduler,x:NumericProperty,y:NumericProperty,
             threshold<-if defaultArg coarse false then config.TouchThreshold else config.MouseThreshold
             let b=config.Bounds
             let factor=(1.-Math.Clamp(config.ContainerFriction,0.,1.))*config.DragSpeed
-            let inverse low high value=if factor=0. then value elif value>high then high+(value-high)/factor elif value<low then low+(value-low)/factor else value
-            coordinates[0]<-inverse b.Left b.Right this.X
-            coordinates[1]<-inverse b.Top b.Bottom this.Y
+            coordinates[0]<-DragPhysics.grabInverse b.Left b.Right factor this.X
+            coordinates[1]<-DragPhysics.grabInverse b.Top b.Bottom factor this.Y
             coordinates[2]<-this.X
             coordinates[3]<-this.Y
             for i in [0;2;4;6] do pointer[i]<-x;pointer[i+1]<-y
@@ -352,7 +351,9 @@ type Draggable(scheduler:FrameScheduler,x:NumericProperty,y:NumericProperty,
     /// <summary>Accepts new gestures after Disable.</summary>
     member _.Enable()=live();enabled<-true
     /// <summary>Ignores new gestures and clears active gesture flags.</summary>
-    member _.Disable()=enabled<-false;grabbed<-false;dragged<-false;released<-false;updated<-false
+    member _.Disable() =
+        enabled<-false;grabbed<-false;dragged<-false;released<-false;updated<-false
+        pauseFrame()
     /// <summary>Stops all motion and future accessor writes.</summary>
     member _.Cancel() =
         if not disposed then

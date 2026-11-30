@@ -98,5 +98,13 @@ line ""
 let s10 = runTransformAndMotion true None [ 20; 80; 40 ] [ Some 1; Some 2; None; Some 3 ]
 line $"Definition exp_S10 := {fmtTransMotion s10}."
 
+line ""
+let s11 = runDragScroll 0 100 1 (-5) 5 20 40 []
+line $"Definition exp_S11 := {fmtDragScroll s11}."
+line ""
+
+let s12 = runRoundAndColor [ 0 ] [ 1 ] [ 1 ] false 0 0 (-1)
+line $"Definition exp_S12 := {fmtRoundColor s12}."
+
 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath outPath)) |> ignore
 File.WriteAllText(outPath, sb.ToString(), UTF8Encoding(false))

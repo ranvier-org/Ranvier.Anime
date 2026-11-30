@@ -20,16 +20,42 @@ type Playback =
         Completed: Memo<bool>
     }
 
-[<Emit("(() => { const previous = $0[$1]; const chained = self => { if (previous) previous(self); $2(); }; $0[$1] = chained; return () => { if ($0[$1] === chained) $0[$1] = previous; }; })()")>]
-let private chain (tickable: ITickable) (callback: string) (after: unit -> unit) : unit -> unit = jsNative
+[<Emit("new WeakMap()")>]
+let private newRegistry () : obj = jsNative
+
+let private dispatchers = newRegistry ()
+
+[<Emit("""((registry, tickable, slot, notify) => {
+    const previous = tickable[slot];
+    let group = registry.get(previous);
+    if (!group || group.tickable !== tickable || group.slot !== slot) {
+        const listeners = new Set();
+        const dispatch = self => {
+            if (previous) previous(self);
+            for (const listener of listeners) listener();
+        };
+        group = { tickable, slot, previous, listeners, dispatch };
+        registry.set(dispatch, group);
+        tickable[slot] = dispatch;
+    }
+    group.listeners.add(notify);
+    return () => {
+        group.listeners.delete(notify);
+        if (!group.listeners.size) {
+            registry.delete(group.dispatch);
+            if (tickable[slot] === group.dispatch) tickable[slot] = group.previous;
+        }
+    };
+})($0, $1, $2, $3)""")>]
+let private chain (registry: obj) (tickable: ITickable) (callback: string) (after: unit -> unit) : unit -> unit = jsNative
 
 /// <summary>
 /// The playback state of <c>tickable</c>, written on its begin, update, loop, pause and completion. The callbacks it
 /// already had still run, first.
 /// </summary>
 /// <remarks>
-/// When the current owner is disposed, each callback slot still holding the chain gets back the callback it had; a slot
-/// assigned since keeps its new callback.
+/// Disposing an owner removes its subscription. When the last subscription ends, each slot still holding the dispatcher
+/// gets its original callback back. A slot assigned since keeps its new callback.
 /// </remarks>
 let track (tickable: #ITickable) : Playback =
     let tickable = tickable :> ITickable
@@ -46,7 +72,7 @@ let track (tickable: #ITickable) : Playback =
 
     let restores =
         [| "onBegin"; "onUpdate"; "onLoop"; "onPause"; "onComplete" |]
-        |> Array.map (fun callback -> chain tickable callback write)
+        |> Array.map (fun callback -> chain dispatchers tickable callback write)
 
     Api.onCleanup (fun () ->
         for restore in restores do

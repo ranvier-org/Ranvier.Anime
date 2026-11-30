@@ -8,7 +8,8 @@ open Expecto
 
 let private fixturePath()=System.IO.Path.Combine((match System.Environment.GetEnvironmentVariable "RANVIER_ANIME_REFERENCE_ROOT" with null | "" -> System.IO.Path.Combine(System.AppContext.BaseDirectory,"reference") | root -> root),"engine-reference.json")
 let private near label expected actual =
-    if abs(expected-actual)>1e-7 then failtestf "%s expected %.12g, actual %.12g" label expected actual
+    if not (Double.IsFinite expected && Double.IsFinite actual && abs(expected-actual) <= 1e-7) then
+        failtestf "%s expected %.12g, actual %.12g" label expected actual
 
 let private sourceCase (fixture:JsonElement) =
     use host=new ManualFrameScheduler()
