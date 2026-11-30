@@ -66,6 +66,7 @@ type private Element(name:string,rect:float*float*float*float) as this =
     let nativeCalls=ResizeArray<string>()
     let nativeFrames=ResizeArray<Ranvier.Dom.Keyframe array>()
     let nativeOptions=ResizeArray<Ranvier.Dom.KeyframeAnimationOptions>()
+    let mutable alias: HTMLElement option = None
     let mutable element=Unchecked.defaultof<HTMLElement>
     let mutable parent:Element option=None
     let mutable bounds=rect
@@ -123,7 +124,7 @@ type private Element(name:string,rect:float*float*float*float) as this =
             | "get_classList" -> box tokens
             | "get_clientLeft" -> box(int borderLeft)
             | "get_clientTop" -> box(int borderTop)
-            | "isSameNode" -> box(Object.ReferenceEquals(element,args[0]))
+            | "isSameNode" -> box(Object.ReferenceEquals(element,args[0]) || (alias |> Option.exists(fun other -> Object.ReferenceEquals(other,args[0]))))
             | "contains" -> box(this.Contains(unbox args[0]))
             | "matches" -> box(unbox<string> args[0]="*" || unbox<string> args[0]=name)
             | "getBoundingClientRect" ->
@@ -136,6 +137,7 @@ type private Element(name:string,rect:float*float*float*float) as this =
                     | _ -> failwith("rect "+m.Name)))
             | _ -> failwith("element "+methodInfo.Name))
     member _.Name=name
+    member _.Alias with set other = alias <- Some other
     member _.Dom=element
     member _.Style=style
     member _.Classes=classes
@@ -199,6 +201,23 @@ let private testCase name action =
         Api.createRoot(fun owner -> try action argument finally owner.Dispose()))
 
 let tests=testList "native layout transitions" [
+    testCase "ordered batch box overrides match repeated StartFrom through wrapper aliases" <| fun _ ->
+        let sample batch =
+            let _,child,_,_,scheduler,layout=setup linear
+            use scheduler=scheduler
+            use layout=layout
+            let alias=Element("alias",(0.,0.,0.,0.))
+            child.Alias <- alias.Dom
+            let boxes=[|struct(child.Dom,1e18,-1e18); struct(alias.Dom,3.25,8.75); struct(child.Dom,2.,10.)|]
+            if batch then layout.StartFromBatch boxes
+            else for struct(node,left,top) in boxes do layout.StartFrom(node,left,top)
+            child.Rect <- (60.,80.,160.,70.)
+            let animation=layout.Animate()
+            [for time in [0.;25.;75.] do
+                animation.Seek(time,muteCallbacks=true)
+                yield child.Style.Value "translate"]
+        Expect.equal (sample true) (sample false) "same deltas and rounding at each sample"
+
     testCase "source movement resize at quarter and three quarters" <| fun _ ->
         let _,child,_,_,_,layout=setup linear
         use layout=layout

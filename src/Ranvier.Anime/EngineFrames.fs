@@ -132,7 +132,7 @@ type private EngineFrameEntry() as this =
 type internal EngineFrameQueue(scheduler:FrameScheduler) =
     let entries=LinkedList<EngineFrameEntry>()
     let clock=EngineClock(scheduler.Now())
-    let mutable pending:IDisposable option=None
+    let mutable pending:IDisposable voption=ValueNone
     let mutable requestGeneration=0L
     let mutable logicalRequest=false
     let mutable pumping=false
@@ -148,8 +148,8 @@ type internal EngineFrameQueue(scheduler:FrameScheduler) =
     let cancelRequest () =
         requestGeneration<-requestGeneration+1L
         let previous=pending
-        pending<-None
-        previous |> Option.iter(fun lease -> lease.Dispose())
+        pending<-ValueNone
+        previous |> ValueOption.iter(fun lease -> lease.Dispose())
     let resetRoots () =
         let mutable cursor=entries.First
         while not(isNull cursor) do
@@ -187,9 +187,9 @@ type internal EngineFrameQueue(scheduler:FrameScheduler) =
             logicalRequest<-true
             requestGeneration<-requestGeneration+1L
             let expected=requestGeneration
-            pending<-Some(scheduler.Frame(fun _ ->
+            pending<-ValueSome(scheduler.Frame(fun _ ->
                 if expected=requestGeneration then
-                    pending<-None
+                    pending<-ValueNone
                     if entries.Count>0 then
                         schedule false false
                         update()

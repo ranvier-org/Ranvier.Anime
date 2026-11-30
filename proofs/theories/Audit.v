@@ -87,3 +87,7 @@ Print Assumptions layout_zero_duration_seek_reaches_target_after_delay.
 Print Assumptions indexed_style_map_eq_linear_styles.
 Print Assumptions flat_prop_index_values_eq_frozendict.
 Print Assumptions empty_inline_style_fast_snapshot_eq_full.
+Print Assumptions bulk_siblings_keep_order.
+Print Assumptions ordered_bulk_residual_fold.
+Print Assumptions strictly_later_selects_live_tail.
+Print Assumptions visited_dag_reachability.

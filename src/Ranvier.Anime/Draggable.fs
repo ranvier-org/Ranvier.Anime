@@ -30,8 +30,12 @@ type Draggable(scheduler:FrameScheduler,x:NumericProperty,y:NumericProperty,
     let engine = EngineFrames.forScheduler scheduler
     let settings=defaultArg settings (fun () -> {DraggableSettings.Default with MaxVelocity=50. / engine.TimeScale})
     let mutable config=settings()
-    let springX=defaultArg releaseSpring (Spring(mass=defaultArg releaseMass 1.,stiffness=defaultArg releaseStiffness 80.,damping=defaultArg releaseDamping 20.))
-    let springY=defaultArg releaseSpring (Spring(mass=defaultArg releaseMass 1.,stiffness=defaultArg releaseStiffness 80.,damping=defaultArg releaseDamping 20.))
+    let releaseAxisSpring () =
+        match releaseSpring with
+        | Some spring -> spring
+        | None -> Spring(mass=defaultArg releaseMass 1.,stiffness=defaultArg releaseStiffness 80.,damping=defaultArg releaseDamping 20.)
+    let springX=releaseAxisSpring()
+    let springY=releaseAxisSpring()
     let mutable disposed=false
     let mutable enabled=true
     let mutable grabbed=false

@@ -41,17 +41,18 @@ type internal KeyframePlayback(scheduler:FrameScheduler,program:FrameProgram,wri
     let mutable offset=program.Offset
     do
         if replace && not hasSiblings then
-            let groups=Dictionary<struct(int*string),ResizeArray<FrameSibling>>(KeyframePropComparer.instance)
+            let groups=Dictionary<struct(int*string),struct(ResizeArray<FrameSibling>*float)>(KeyframePropComparer.instance)
             for frame in frames do frame.Start<-frame.Start+program.Delay
             for frame in frames do
                 let definition=frame.Definition
                 let key=struct(definition.Target,definition.Name)
-                let nodes=
+                let struct(nodes,maximum)=
                     match groups.TryGetValue key with
                     | true,nodes -> nodes
-                    | _ -> let nodes=ResizeArray<FrameSibling>() in groups.Add(key,nodes);nodes
-                FrameSiblingComposition.select nodes frame.AbsoluteStart |> ignore
+                    | _ -> struct(ResizeArray<FrameSibling>(),Double.NegativeInfinity)
+                FrameSiblingComposition.select nodes maximum frame.AbsoluteStart |> ignore
                 FrameSiblingComposition.add nodes frame
+                groups[key] <- struct(nodes,max maximum frame.AbsoluteStart)
             for index in 0..frames.Length-1 do frames[index].Start<-definitions[index].Start
     let effectiveOptions={options with Delay=program.Delay;Repeat=(if definitions.Length=0 then PlaybackRepeat.Count 0u else options.Repeat)}
     let mutable renderVersion=0L

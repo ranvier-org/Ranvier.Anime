@@ -329,9 +329,25 @@ type Timeline(scheduler: FrameScheduler, ?options: PlaybackOptions, ?playbackEas
                     pending.Remove child |> ignore
                     try child.Dispose() with _ -> ()
 
+    member private _.Entries = children
     member private this.Contains(candidate: Timeline) =
-        Object.ReferenceEquals(this, candidate) ||
-        children.Exists(function TimelineEntry.Borrowed(_, Some child, _, _) -> child.Contains candidate | _ -> false)
+        if Object.ReferenceEquals(this, candidate) then true
+        elif children.Count = 0 then false
+        else
+            let visited = Collections.Generic.HashSet<Timeline>(HashIdentity.Reference)
+            let pending = Collections.Generic.Stack<Timeline>()
+            visited.Add this |> ignore
+            pending.Push this
+            let mutable found = false
+            while not found && pending.Count > 0 do
+                let entries : Collections.Generic.List<TimelineEntry> = pending.Pop().Entries
+                for entry in entries do
+                    match entry with
+                    | TimelineEntry.Borrowed(_, Some child, _, _) ->
+                        if Object.ReferenceEquals(child, candidate) then found <- true
+                        elif visited.Add child then pending.Push child
+                    | _ -> ()
+            found
 
     /// <summary>Resolves a position against the current duration, labels and previous child.</summary>
     member _.ResolvePosition(?position: TimelinePosition) =

@@ -862,3 +862,128 @@ Proof.
     rewrite length_seq.
     reflexivity.
 Qed.
+
+(**md **Bulk Blend removal retains the exact order of residual updates.**
+For a surviving entry, fusing membership testing into the author-order pass
+preserves the sequential left fold, even when the update rounds at each step. *)
+Theorem ordered_bulk_residual_fold {A S : Type} (attached : A -> bool)
+    (update : S -> A -> S) (requests : list A) (base : S) :
+  fold_left (fun s a => if attached a then update s a else s) requests base =
+  fold_left update (filter attached requests) base.
+Proof.
+  revert base. induction requests as [|a xs IH]; intros base; simpl; auto.
+  destruct (attached a); simpl; apply IH.
+Qed.
+
+(**md **One stable filter retains the same siblings in the same order as repeated deletions.**
+Each predicate identifies the nodes removed by one request for the property. *)
+Theorem bulk_siblings_keep_order {A : Type} (requests : list (A -> bool)) xs :
+  fold_left (fun siblings remove => filter (fun x => negb (remove x)) siblings) requests xs =
+  filter (fun x => negb (existsb (fun remove => remove x) requests)) xs.
+Proof.
+  revert xs. induction requests as [|remove rest IH]; intros xs; simpl.
+  - induction xs; simpl; congruence.
+  - rewrite IH. induction xs as [|x xs H]; simpl; auto.
+    destruct (remove x) eqn:E; simpl.
+    + exact H.
+    + simpl. destruct (existsb (fun r => r x) rest); simpl; congruence.
+Qed.
+
+(* The second result is the suffix that the forward scan overrides. *)
+Fixpoint predecessor_scan {A : Type} (start : A -> Z) (live : A -> bool)
+    (time : Z) (xs : list A) (prior : option A) : option A * list A :=
+  match xs with
+  | [] => (prior, [])
+  | x :: rest =>
+      if Z.leb (start x) time then
+        let selected := if live x then Some x else prior in
+        match rest with
+        | [] => (selected, [])
+        | next :: _ => if Z.leb time (start next) then (selected, rest)
+                       else predecessor_scan start live time rest selected
+        end
+      else (prior, [])
+  end.
+
+(**md **A strictly later frame selects the live tail.**
+When every earlier start lies strictly below the query, the forward scan
+encounters no future or tied sibling to override, regardless of liveness. *)
+Theorem strictly_later_selects_live_tail {A : Type} (start : A -> Z)
+    (live : A -> bool) time prefix tail prior :
+  Forall (fun x => start x < time) prefix -> start tail < time -> live tail = true ->
+  predecessor_scan start live time (prefix ++ [tail]) prior = (Some tail, []).
+Proof.
+  intros H Htail Hlive. revert prior. induction H as [|x xs Hx Hxs IH]; intros prior.
+  - simpl. rewrite (proj2 (Z.leb_le (start tail) time) ltac:(lia)), Hlive. reflexivity.
+  - simpl app. cbn [predecessor_scan].
+    rewrite (proj2 (Z.leb_le (start x) time) ltac:(lia)).
+    destruct xs as [|next xs].
+    + cbn [app]. rewrite (proj2 (Z.leb_gt _ _) Htail). apply IH.
+    + inversion Hxs as [|? ? Hnext ?]; subst. cbn [app].
+      rewrite (proj2 (Z.leb_gt _ _) Hnext). apply IH.
+Qed.
+
+Section TimelineWorklist.
+Variable children : nat -> list nat.
+Variable root : nat.
+Inductive timeline_reachable : nat -> Prop :=
+| reach_root : timeline_reachable root
+| reach_child x y : timeline_reachable x -> In y (children x) -> timeline_reachable y.
+
+(* A completed worklist traversal. Fresh children can be pushed in either
+   order; repeated edges need only enqueue a child once. *)
+Inductive drains : list nat -> list nat -> list nat -> Prop :=
+| drained seen : drains [] seen seen
+| expand x todo seen fresh final :
+    (forall y, In y fresh <-> In y (children x) /\ ~ In y seen) ->
+    drains (fresh ++ todo) (fresh ++ seen) final ->
+    drains (x :: todo) seen final.
+
+Lemma drains_invariant todo seen final (run : drains todo seen final) :
+  In root seen ->
+  (forall v, In v todo -> In v seen) ->
+  (forall v, In v seen -> timeline_reachable v) ->
+  (forall v, In v seen -> ~ In v todo -> forall y, In y (children v) -> In y seen) ->
+  In root final /\ (forall v, In v final -> timeline_reachable v) /\
+  (forall v, In v final -> forall y, In y (children v) -> In y final).
+Proof.
+  induction run as [seen|x todo seen fresh final Hfresh Hrun IH]; intros Hr Hpending Hsound Hclosed.
+  - split; [assumption|]. split; [assumption|].
+    intros v Hv y Hy. apply (Hclosed v Hv); simpl; auto.
+  - apply IH.
+    + apply in_or_app. auto.
+    + intros v Hv. apply in_app_or in Hv. apply in_or_app.
+      destruct Hv as [H|H]; auto. right. apply Hpending. now right.
+    + intros v Hv. apply in_app_or in Hv. destruct Hv as [H|H]; auto.
+      apply Hfresh in H. eapply reach_child with (x:=x).
+      * apply Hsound, Hpending. now left.
+      * tauto.
+    + intros v Hv Hdone y Hy. apply in_or_app.
+      destruct (in_dec Nat.eq_dec y seen) as [H|H]; [auto|].
+      destruct (Nat.eq_dec v x) as [->|Hne].
+      * left. apply Hfresh. auto.
+      * apply in_app_or in Hv. destruct Hv as [Hnew|Hold].
+        -- exfalso. apply Hdone, in_or_app. auto.
+        -- right. apply (Hclosed v Hold); auto. intros [Heq|Hin]; [congruence|].
+           apply Hdone, in_or_app. auto.
+Qed.
+
+(**md **Visited-set traversal finds exactly the reachable timelines.**
+Starting with the root as the only discovered vertex, a drained worklist
+contains precisely the vertices reachable through borrowed child edges.
+Duplicate edges and shared subgraphs do not change the answer. *)
+Theorem visited_dag_reachability final :
+  drains [root] [root] final ->
+  forall candidate, In candidate final <-> timeline_reachable candidate.
+Proof.
+  intros Hrun. pose proof (drains_invariant _ _ _ Hrun) as H.
+  assert (Hr : In root [root]) by (now left).
+  assert (Hs : forall v, In v [root] -> timeline_reachable v).
+  { intros v [<-|[]]. constructor. }
+  specialize (H Hr (fun v h => h) Hs).
+  assert (Hc : forall v, In v [root] -> ~ In v [root] ->
+               forall y, In y (children v) -> In y [root]) by tauto.
+  destruct (H Hc) as [Hroot [Hsound Hclosed]].
+  intros candidate. split; auto. intros path. induction path; eauto.
+Qed.
+End TimelineWorklist.

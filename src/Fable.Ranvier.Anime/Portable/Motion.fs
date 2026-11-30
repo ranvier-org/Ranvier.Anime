@@ -134,11 +134,8 @@ module Follow =
         interface Follower<Ranvier.Css.Value<'s>> with
             member _.To value =
                 if not reverted then
-                    Fable.Ranvier.Anime.CssAnimationRuntime.requireUnit suffix value
-
-                    let number, _ =
-                        Ranvier.Css.RuntimeApi.tryNumericValue value
-                        |> Option.get
+                    let number, actual = Fable.Ranvier.Anime.CssAnimationRuntime.numericToken value
+                    Fable.Ranvier.Anime.CssAnimationRuntime.checkSuffix suffix actual
 
                     if isNull animatable then
                         let rendered =

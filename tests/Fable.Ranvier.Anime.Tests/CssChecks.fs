@@ -236,3 +236,32 @@ let cases: (string * ((float -> unit) -> unit)) array =
         "reactive CSS retargets from the current value and restores the original style", reactive
         "the public CSS animation runtime checks units and restores captured values", runtime
     |]
+
+/// Measures already-seeded retargets with a manually advanced animation clock.
+let benchmarkRetargets reactive measure =
+    Testing.manual ()
+    use graph = new Graph ()
+    let el = element ()
+    let tokens = Array.init 256 (float >> px)
+
+    try
+        graph.Run (fun () ->
+            Api.createRoot (fun owner ->
+                try
+                    if reactive then
+                        let target = Api.createSignal tokens[0]
+                        Reactive.driveCss (fun () -> target.Value) el gap (AnimatableProp (duration = 1000.))
+                        measure (fun i -> target.Value <- tokens[i % tokens.Length])
+                    else
+                        let follower =
+                            global.Ranvier.Anime.Follow.css el gap global.Ranvier.Anime.ComposedAnimationOptions.Default tokens[0]
+
+                        try
+                            follower.To tokens[0]
+                            measure (fun i -> follower.To tokens[i % tokens.Length])
+                        finally
+                            follower.Revert ()
+                finally
+                    owner.Dispose ()))
+    finally
+        el.remove ()

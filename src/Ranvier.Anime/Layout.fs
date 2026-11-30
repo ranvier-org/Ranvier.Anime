@@ -234,6 +234,8 @@ type AutoLayout(root:HTMLElement, computed:ComputedStyleService, scheduler:Frame
             e.setAttribute("data-layout-id",value)
             identities.Add(e,value)
             value
+    let moveBox (m:LayoutMeasurement) left top =
+        { m with X=m.X+left-m.Left; Y=m.Y+top-m.Top; Left=left; Top=top }
     let same (a:HTMLElement) (b:HTMLElement)=Object.ReferenceEquals(a,b) || (a:>Node).isSameNode(b:>Node)
     let canonicalStyleElement (e:HTMLElement) =
         if knownStyleElements.Contains e then e
@@ -583,7 +585,19 @@ type AutoLayout(root:HTMLElement, computed:ComputedStyleService, scheduler:Frame
     member _.StartFrom(element:HTMLElement, left:float, top:float) =
         measurements <-
             measurements |> Array.map(fun m ->
-                if same m.Element element then { m with X=m.X+left-m.Left; Y=m.Y+top-m.Top; Left=left; Top=top } else m)
+                if same m.Element element then moveBox m left top else m)
+    member internal _.StartFromBatch(boxes:struct(HTMLElement * float * float) array) =
+        if boxes.Length > 0 then
+            let index = Dictionary<HTMLElement,int>(measurements.Length, HashIdentity.Reference)
+            for i = 0 to measurements.Length-1 do index[measurements[i].Element] <- i
+            let moved = Array.copy measurements
+            for struct(element,left,top) in boxes do
+                match index.TryGetValue element with
+                | true, i -> moved[i] <- moveBox moved[i] left top
+                | _ ->
+                    for i = 0 to moved.Length-1 do
+                        if same moved[i].Element element then moved[i] <- moveBox moved[i] left top
+            measurements <- moved
     /// <summary>Recaptures the current layout without starting a transition.</summary>
     member _.Refresh()=this.Record()
     /// <summary>Animates from the recorded state to the current DOM and returns paused-capable playback.</summary>

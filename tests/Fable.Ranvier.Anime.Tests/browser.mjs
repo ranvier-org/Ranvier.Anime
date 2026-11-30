@@ -27,6 +27,20 @@ try {
   const page = await browser.newPage();
   await page.setContent('<!doctype html><html><head></head><body></body></html>');
   await page.addScriptTag({ content: chunk.code });
+  if (process.argv.includes('--benchmark')) {
+    for (const reactive of [false, true]) {
+      const median = await page.evaluate(reactive => globalThis.CssBridge.benchmarkRetargets(reactive, set => {
+        const times = [];
+        for (let sample = 0; sample < 26; sample++) {
+          const start = performance.now();
+          for (let i = 1; i <= 16384; i++) set(i);
+          if (sample >= 5) times.push((performance.now() - start) * 1e6 / 16384);
+        }
+        return times.sort((a, b) => a - b)[10];
+      }), reactive);
+      console.log(reactive ? 'driveCss' : 'Follow.css', median, 'ns/retarget');
+    }
+  }
   await page.evaluate(() => globalThis.CssBridge.browserExpressions());
   console.log('Chromium: typed custom properties drive CSS expression widths and pseudo-elements at start, midpoint and completion.');
 } finally { await browser.close(); }

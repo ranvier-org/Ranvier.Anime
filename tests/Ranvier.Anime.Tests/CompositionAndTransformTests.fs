@@ -23,6 +23,24 @@ let private close actual expected msg =
 
 let tests =
     testList "cross-animation composition (none, replace, blend) and removal" [
+        testCase "bulk Blend cancellation folds residuals in author order between two survivors" <| fun _ ->
+            use host = new ManualFrameScheduler()
+            let bag = AnimatedObject [ "x", AdaptedValue.Scalar 0. ]
+            let options = Some { ComposedAnimationOptions.Default with Composition=KeyframeComposition.Blend; Autoplay=false }
+            let animate steps = Composed.animate host bag [| { Name="x"; Steps=steps } |] options
+            use first = animate [| TweenStep.ToScalar 1. |]
+            use middle = animate (Array.init 3 (float >> TweenStep.ToScalar))
+            use last = animate [| TweenStep.ToScalar 0. |]
+            let entry = (CompositionManagers.forScheduler host).TryAdditiveEntry(first.Tweens[0]).Value
+            // (0 + huge - huge) + 1 and 0 + (huge + 1) - huge differ in binary64.
+            for tween, residual in Seq.zip middle.Tweens [1e20; -1e20; 1.] do
+                tween.CurrentNumber <- residual
+            middle.Cancel()
+            Expect.equal entry.FromNumber 1. "each addition rounds before the next"
+            Expect.equal entry.Tweens.Count 2 "both outside siblings survive"
+            Expect.isTrue (obj.ReferenceEquals(first.Tweens[0].NextAdd,last.Tweens[0])) "forward link"
+            Expect.isTrue (obj.ReferenceEquals(last.Tweens[0].PrevAdd,first.Tweens[0])) "backward link"
+
         testCase "timeline CE places groups and labels in order and supports scrubbing across overlaps" <| fun _ ->
             use host = new ManualFrameScheduler()
             let options = { ComposedAnimationOptions.Default with Duration = 100.; Ease = id }

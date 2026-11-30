@@ -862,45 +862,58 @@ and internal CompositionManager(queue: EngineFrameQueue) =
                 tween.PrevAdd <- tail
             entry.Tweens.Add tween
 
-    member _.RemoveTweenSiblings(tween: ComposedTween, ?rewindBlend: bool) =
-        let rewindBlend = defaultArg rewindBlend false
-        let key = struct(tween.Target, tween.Property)
-        match tween.Composition with
-        | KeyframeComposition.None -> ()
-        | KeyframeComposition.Replace ->
-            match replaceMap.TryGetValue key with
-            | true, list ->
-                if list.Remove tween then
+    member _.RemoveTweenSiblings(tweens: ResizeArray<ComposedTween>, rewindBlend: bool) =
+        let replaceKeys = HashSet<struct(obj * string)>(CompositionTargetComparer.instance)
+        let blendCounts = Dictionary<struct(obj * string), int>(CompositionTargetComparer.instance)
+        for tween in tweens do
+            let key = struct(tween.Target, tween.Property)
+            match tween.Composition with
+            | KeyframeComposition.None -> ()
+            | KeyframeComposition.Replace ->
+                match replaceMap.TryGetValue key with
+                | true, list when not(isNull tween.PrevRep && isNull tween.NextRep) || obj.ReferenceEquals(list[0], tween) ->
+                    replaceKeys.Add key |> ignore
                     if not (isNull tween.PreviousTrack) then tween.PreviousTrack.NextTrack <- tween.NextTrack
                     if not (isNull tween.NextTrack) then tween.NextTrack.PreviousTrack <- tween.PreviousTrack
                     tween.NextTrack <- null
                     tween.PreviousTrack <- null
-                    for i in 0 .. list.Count - 1 do
-                        list[i].PrevRep <- if i = 0 then null else list[i - 1]
-                        list[i].NextRep <- if i + 1 = list.Count then null else list[i + 1]
-                    if list.Count = 0 then replaceMap.Remove key |> ignore
-                tween.PrevRep <- null
-                tween.NextRep <- null
-            | _ -> ()
-        | KeyframeComposition.Blend ->
-            match additiveMap.TryGetValue key with
-            | true, entry ->
-                if entry.Tweens.Remove tween then
-                    if entry.Tweens.Count > 0 then
-                        let residualNumber = if rewindBlend then tween.First.Number else tween.CurrentNumber
-                        entry.FromNumber <- entry.FromNumber + residualNumber
-                        let residualNumbers = if rewindBlend then tween.First.Components else tween.CurrentNumbers
-                        if residualNumbers.Length > 0 && entry.FromNumbers.Length > 0 then
-                            let bound = min entry.FromNumbers.Length residualNumbers.Length
-                            for c = 0 to bound - 1 do
-                                entry.FromNumbers[c] <- entry.FromNumbers[c] + residualNumbers[c]
-                    for i in 0 .. entry.Tweens.Count - 1 do
-                        entry.Tweens[i].PrevAdd <- if i = 0 then null else entry.Tweens[i - 1]
-                        entry.Tweens[i].NextAdd <- if i + 1 = entry.Tweens.Count then null else entry.Tweens[i + 1]
-                    if entry.Tweens.Count = 0 then additiveMap.Remove key |> ignore
-                tween.PrevAdd <- null
-                tween.NextAdd <- null
-            | _ -> ()
+                    tween.PrevRep <- null
+                    tween.NextRep <- null
+                | _ -> ()
+            | KeyframeComposition.Blend ->
+                match additiveMap.TryGetValue key with
+                | true, entry when not(isNull tween.PrevAdd && isNull tween.NextAdd) || obj.ReferenceEquals(entry.Tweens[0], tween) ->
+                    let mutable count = 0
+                    blendCounts.TryGetValue(key, &count) |> ignore
+                    count <- count + 1
+                    blendCounts[key] <- count
+                    if count < entry.Tweens.Count then
+                        entry.FromNumber <- entry.FromNumber + (if rewindBlend then tween.First.Number else tween.CurrentNumber)
+                        let residual = if rewindBlend then tween.First.Components else tween.CurrentNumbers
+                        for c = 0 to min residual.Length entry.FromNumbers.Length - 1 do
+                            entry.FromNumbers[c] <- entry.FromNumbers[c] + residual[c]
+                    tween.PrevAdd <- null
+                    tween.NextAdd <- null
+                | _ -> ()
+
+        // In a touched list every survivor originally had a neighbor: a singleton is
+        // touched only when its sole node is removed. The pass above clears both
+        // sibling links on removed nodes and leaves survivor links intact.
+        for key in replaceKeys do
+            let list = replaceMap[key]
+            list.RemoveAll(fun tween -> isNull tween.PrevRep && isNull tween.NextRep) |> ignore
+            for i = 0 to list.Count - 1 do
+                list[i].PrevRep <- if i = 0 then null else list[i - 1]
+                list[i].NextRep <- if i + 1 = list.Count then null else list[i + 1]
+            if list.Count = 0 then replaceMap.Remove key |> ignore
+
+        for key in blendCounts.Keys do
+            let list = additiveMap[key].Tweens
+            list.RemoveAll(fun tween -> isNull tween.PrevAdd && isNull tween.NextAdd) |> ignore
+            for i = 0 to list.Count - 1 do
+                list[i].PrevAdd <- if i = 0 then null else list[i - 1]
+                list[i].NextAdd <- if i + 1 = list.Count then null else list[i + 1]
+            if list.Count = 0 then additiveMap.Remove key |> ignore
 
 and [<Sealed>] private SoaScalarBatch
     (start: float, updateDuration: float, changeDuration: float, absStart: float,
@@ -1275,7 +1288,7 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] ComposedAnimation
         if siblingsAttached then
             siblingsAttached <- false
             manager.UnregisterAnimation this
-            for tw in tweens do manager.RemoveTweenSiblings(tw, rewindBlend = rewindBlend)
+            manager.RemoveTweenSiblings(tweens, rewindBlend)
 
     let detachSettled () =
         if siblingsAttached then
@@ -1283,7 +1296,7 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] ComposedAnimation
             for tw in tweens do
                 if tw.Composition = KeyframeComposition.Blend then
                     match manager.TryAdditiveEntry tw with
-                    | ValueSome entry when entry.Tweens.Count > 1 && entry.Tweens.Contains tw ->
+                    | ValueSome entry when entry.Tweens.Count > 1 && (not(isNull tw.PrevAdd) || not(isNull tw.NextAdd)) ->
                         settledBlend.Add(struct(tw, entry, tw.CurrentNumber, Array.copy tw.CurrentNumbers))
                     | _ -> ()
         detachSiblings false
@@ -1811,7 +1824,7 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] ComposedAnimation
                             | _ -> ()
                     found
                 | _ -> false
-        let mutable matched = false
+        let matches = ResizeArray<ComposedTween>()
         for tw in tweens do
             if not tw.Removed && matchesTarget tw.Target then
                 let propMatches =
@@ -1820,11 +1833,11 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] ComposedAnimation
                     | Some raw ->
                         let _, canonical, _ = DomTargetHelpers.classify registry tw.Target raw
                         StringComparer.Ordinal.Equals(canonical, tw.Property)
-                if propMatches then
-                    tw.Removed <- true
-                    manager.RemoveTweenSiblings(tw, rewindBlend = false)
-                    matched <- true
+                if propMatches then matches.Add tw
+        let matched = matches.Count > 0
         if matched then
+            for tw in matches do tw.Removed <- true
+            manager.RemoveTweenSiblings(matches, false)
             invalidateSoaBatch()
             assignRenderTransforms()
             let noLiveTweens = tweens.TrueForAll(fun tw -> tw.Removed || tw.StepSource.Muted || tw.Replaced)

@@ -6,22 +6,28 @@ open Ranvier.Css
 /// <summary>Numeric-token checks shared by typed animation parameters and reactive retargeting.</summary>
 /// <remarks>Packages that animate typed custom properties, such as the Motion parts of Ranvier.View.Anime, use these checks.</remarks>
 module CssAnimationRuntime =
-    /// <summary>Requires a finite numeric token carrying generated metadata and returns its unit suffix.</summary>
-    let unitOf (value: Ranvier.Css.Value<'syntax>) =
+    let internal numericToken (value: Ranvier.Css.Value<'syntax>) =
         match RuntimeApi.tryNumericValue value with
-        | Some (number, suffix) when
+        | Some ((number, _) as token) when
             not (
                 System.Double.IsNaN number
                 || System.Double.IsInfinity number
             )
             ->
-            suffix
+            token
         | _ -> invalidArg "value" "Animation endpoints require numeric CSS tokens. Animate a variable consumed by the CSS expression."
+
+    /// <summary>Requires a finite numeric token carrying generated metadata and returns its unit suffix.</summary>
+    let unitOf value =
+        snd (numericToken value)
+
+    let internal checkSuffix (expected: string) (actual: string) =
+        if actual <> expected then
+            invalidArg "value" "Animation endpoints must use the same unit suffix. Convert endpoints to a common unit first."
 
     /// <summary>Checks the unit suffix against the first endpoint before animation parameters are changed.</summary>
     let requireUnit expected value =
-        if unitOf value <> expected then
-            invalidArg "value" "Animation endpoints must use the same unit suffix. Convert endpoints to a common unit first."
+        checkSuffix expected (unitOf value)
 
     /// <summary>Captures a custom property's inline value and priority for restoration on owner disposal.</summary>
     [<Emit("(() => { const style = $0.style; const value = style.getPropertyValue($1); const priority = style.getPropertyPriority($1); return () => { if (value) style.setProperty($1, value, priority); else style.removeProperty($1); }; })()")>]

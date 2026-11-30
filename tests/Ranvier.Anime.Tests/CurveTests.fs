@@ -100,6 +100,13 @@ let tests = testList "remaining easing curves" [
         Expect.throwsT<ArgumentException> (fun () -> Ease.irregularWith draw UInt32.MaxValue 1. |> ignore) "array capacity checked"
         Expect.throwsT<ArgumentNullException> (fun () -> Ease.irregularWith Unchecked.defaultof<_> 3u 1. |> ignore) "random source required"
         Expect.equal calls 0 "invalid authoring has no random effects"
+    testCase "identity Bezier validates and returns exact extrapolated progress" <| fun _ ->
+        let evaluate = Ease.cubicBezier -0. 0. 1. 1.
+        for value in [-2.; -0.; 0.; 1.; 3.] do
+            Expect.equal (BitConverter.DoubleToInt64Bits(evaluate value)) (BitConverter.DoubleToInt64Bits value) "exact bits"
+        Expect.throwsT<ArgumentException> (fun () -> evaluate nan |> ignore) "finite progress"
+        Expect.throwsT<ArgumentException> (fun () -> Ease.cubicBezier infinity infinity 1. 1. |> ignore) "finite controls"
+
     testCase "injected random draws follow Math.random range" <| fun _ ->
         for value in [nan; infinity; -infinity; -0.001; 1.; 2.] do
             Expect.throwsT<ArgumentException> (fun () -> Ease.irregularWith (fun () -> value) 3u 1. |> ignore) "draw must be finite in [0,1)"
