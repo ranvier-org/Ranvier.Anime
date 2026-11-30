@@ -34,15 +34,15 @@
 
     <!-- Every sibling Ranvier package version, in one place. Each yields to Local.Build.props and to -p: overrides. -->
     <PropertyGroup>
-        <RanvierVersion Condition="'$(RanvierVersion)' == ''">0.2.1</RanvierVersion>
-        <RanvierElmishVersion Condition="'$(RanvierElmishVersion)' == ''">0.2.1</RanvierElmishVersion>
-        <RanvierDomVersion Condition="'$(RanvierDomVersion)' == ''">0.1.0</RanvierDomVersion>
-        <RanvierCssVersion Condition="'$(RanvierCssVersion)' == ''">0.3.0</RanvierCssVersion>
-        <RanvierCssBindingsVersion Condition="'$(RanvierCssBindingsVersion)' == ''">0.2.0</RanvierCssBindingsVersion>
-        <RanvierCssDomVersion Condition="'$(RanvierCssDomVersion)' == ''">0.2.0</RanvierCssDomVersion>
-        <RanvierViewVersion Condition="'$(RanvierViewVersion)' == ''">0.4.0</RanvierViewVersion>
-        <RanvierViewWebCoreVersion Condition="'$(RanvierViewWebCoreVersion)' == ''">0.3.0</RanvierViewWebCoreVersion>
-        <RanvierViewWebCoreSdlVersion Condition="'$(RanvierViewWebCoreSdlVersion)' == ''">0.2.3</RanvierViewWebCoreSdlVersion>
+        <RanvierVersion Condition="'$(RanvierVersion)' == ''">0.2.7</RanvierVersion>
+        <RanvierElmishVersion Condition="'$(RanvierElmishVersion)' == ''">0.2.7</RanvierElmishVersion>
+        <RanvierDomVersion Condition="'$(RanvierDomVersion)' == ''">0.1.2</RanvierDomVersion>
+        <RanvierCssVersion Condition="'$(RanvierCssVersion)' == ''">0.4.0</RanvierCssVersion>
+        <RanvierCssBindingsVersion Condition="'$(RanvierCssBindingsVersion)' == ''">0.2.2</RanvierCssBindingsVersion>
+        <RanvierCssDomVersion Condition="'$(RanvierCssDomVersion)' == ''">0.3.0</RanvierCssDomVersion>
+        <RanvierViewVersion Condition="'$(RanvierViewVersion)' == ''">0.8.0</RanvierViewVersion>
+        <RanvierViewWebCoreVersion Condition="'$(RanvierViewWebCoreVersion)' == ''">0.4.0</RanvierViewWebCoreVersion>
+        <RanvierViewWebCoreSdlVersion Condition="'$(RanvierViewWebCoreSdlVersion)' == ''">0.2.7</RanvierViewWebCoreSdlVersion>
         <RanvierWebCoreNativeVersion Condition="'$(RanvierWebCoreNativeVersion)' == ''">0.1.3</RanvierWebCoreNativeVersion>
     </PropertyGroup>
 
