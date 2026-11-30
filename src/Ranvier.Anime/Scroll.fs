@@ -261,10 +261,13 @@ type ScrollObserver(readScroll:unit -> float * bool, measure:unit -> ScrollGeome
         try
             linked |> Option.iter(fun linked -> linked.Seek 0. true)
             if expected = generation && not reverted then
-                geometry <- measure()
-                let a,b,d,c = ScrollMath.bounds convertUnit geometry settings.Enter settings.Leave
-                start <- a; finish <- b; distance <- d; coords <- c
-                ready <- true
+                let measured = measure()
+                if expected = generation && not reverted then
+                    let a,b,d,c = ScrollMath.bounds convertUnit measured settings.Enter settings.Leave
+                    if expected = generation && not reverted then
+                        geometry <- measured
+                        start <- a; finish <- b; distance <- d; coords <- c
+                        ready <- true
         finally
             match linked,time with
             | Some linked,Some time when expected = generation && not reverted -> linked.Seek time true

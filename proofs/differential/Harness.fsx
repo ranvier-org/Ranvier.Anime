@@ -1,5 +1,3 @@
-module Harness
-
 #I "../../src/Ranvier.View.Anime/bin/Release/net10.0"
 #r "Ranvier.dll"
 #r "Ranvier.Dom.dll"
@@ -63,73 +61,58 @@ let runTimingEngine
     (prios: (int * int) list)
     : int * int * bool * int * int list =
     use host = new ManualFrameScheduler()
-    let totalDur, bounded, dir =
-        if iters <= 0 then
-            let dirOnly = reversed <> (alternate && (iterIdx % 2 = 1))
-            0, 0, dirOnly
-        else
-            let effDur = max 0 iterDur
-            let effLoopDelay = max 0 loopDelay
-            let opts =
-                { PlaybackOptions.Default with
-                    Repeat = PlaybackRepeat.Count(uint (iters - 1))
-                    Delay = float delay
-                    LoopDelay = float effLoopDelay
-                    Alternate = alternate
-                    Reversed = reversed }
-            use timer = new Timer(host, float effDur, options = opts)
-            let td = int (Math.Round timer.Duration)
-            let b = Math.Clamp(rawT - delay, 0, td)
-            // Check effective direction on a non-zero reference clock with identical parity rules
-            use dirClock =
-                new Timer(
-                    host,
-                    100.,
-                    options =
-                        { PlaybackOptions.Default with
-                            Repeat = PlaybackRepeat.Count(uint (max iters (iterIdx + 1)))
-                            Alternate = alternate
-                            Reversed = reversed }
-                )
-            dirClock.Seek(float (iterIdx * 100 + 50))
-            td, b, dirClock.Backwards
+    // A public timer always has an initial iteration. An empty model schedule maps to
+    // a single zero-duration iteration, which rounds to zero on the integer wire.
+    let opts =
+        { PlaybackOptions.Default with
+            Repeat = PlaybackRepeat.Count(uint (max 0 (iters - 1)))
+            Delay = float delay
+            LoopDelay = float (max 0 loopDelay)
+            Alternate = alternate
+            Reversed = reversed }
+    use timer = new Timer(host, (if iters <= 0 then 0. else float (max 0 iterDur)), options = opts)
+    // Seek accepts time relative to the initial delay.
+    timer.Seek(float rawT - float delay)
+    let totalDur = int (Math.Round timer.Duration)
+    let bounded = int (Math.Round timer.CurrentTime)
 
-    // EngineClock anchor phase test on a fresh scheduler
-    let anchorAfter =
-        if frameDur <= 0 then
-            lastTick
-        else
-            use clockHost = new ManualFrameScheduler()
-            if lastTick > 0 then clockHost.Advance(float lastTick)
-            let queue = forSchedulerInfo.Invoke(null, [| box clockHost |])
-            let clockObj = queue.GetType().GetProperty("Clock", nonPubInst).GetValue(queue)
-            let clockType = clockObj.GetType()
-            clockType.GetProperty("Fps", nonPubInst).SetValue(clockObj, 1000. / float frameDur)
-            // Prime LastTick at lastTick
-            clockType.GetMethod("Request", nonPubInst).Invoke(clockObj, [| box (float lastTick) |]) |> ignore
-            let elapsed = now - lastTick
-            if elapsed >= frameDur then
-                clockType.GetMethod("Request", nonPubInst).Invoke(clockObj, [| box (float now) |]) |> ignore
-            int (Math.Round(unbox<float> (clockType.GetProperty("LastTick", nonPubInst).GetValue(clockObj))))
+    // Sample the requested iteration parity independently of the duration probe.
+    use dirClock =
+        new Timer(host, 100., options =
+            { PlaybackOptions.Default with
+                Repeat = PlaybackRepeat.Count(uint iterIdx)
+                Alternate = alternate
+                Reversed = reversed })
+    dirClock.Seek(float iterIdx * 100. + 50.)
+    let dir = dirClock.Backwards
+
+    use clockHost = new ManualFrameScheduler()
+    clockHost.Advance(float lastTick)
+    let queue = forSchedulerInfo.Invoke(null, [| box clockHost |])
+    let clockObj = queue.GetType().GetProperty("Clock", nonPubInst).GetValue(queue)
+    let clockType = clockObj.GetType()
+    // A zero frame duration denotes an idle clock. Positive durations submit every
+    // request, including ones just before the frame boundary.
+    if frameDur > 0 then
+        clockType.GetProperty("Fps", nonPubInst).SetValue(clockObj, 1000. / float frameDur)
+        clockType.GetMethod("Request", nonPubInst).Invoke(clockObj, [| box (float now) |]) |> ignore
+    let anchorAfter = int (Math.Round(unbox<float> (clockType.GetProperty("LastTick", nonPubInst).GetValue(clockObj))))
 
     // Priority queue order test on live EngineFrameQueue
     let orderedIds =
-        if prios.IsEmpty then
-            []
-        else
-            use prioHost = new ManualFrameScheduler()
-            let fired = ResizeArray<int>()
-            let leases = ResizeArray<IDisposable>()
-            let noop: unit -> unit = fun () -> ()
-            for prio, id in prios do
-                let root = unbox<FrameScheduler> (createRootInfo.Invoke(null, [| box prioHost |]))
-                configureRootInfo.Invoke(null, [| box root; box noop; box prio |]) |> ignore
-                leases.Add(root.Frame(fun _ -> fired.Add id))
-                leases.Add(root)
-            prioHost.Advance 20.
-            prioHost.RunFrame()
-            for l in leases do l.Dispose()
-            Seq.toList fired
+        use prioHost = new ManualFrameScheduler()
+        let fired = ResizeArray<int>()
+        let leases = ResizeArray<IDisposable>()
+        let noop: unit -> unit = fun () -> ()
+        for prio, id in prios do
+            let root = unbox<FrameScheduler> (createRootInfo.Invoke(null, [| box prioHost |]))
+            configureRootInfo.Invoke(null, [| box root; box noop; box prio |]) |> ignore
+            leases.Add(root.Frame(fun _ -> fired.Add id))
+            leases.Add(root)
+        prioHost.Advance 20.
+        prioHost.RunFrame()
+        for l in leases do l.Dispose()
+        Seq.toList fired
 
     totalDur, bounded, dir, anchorAfter, orderedIds
 
@@ -155,22 +138,19 @@ let runStaggerGrid
     let safeRows = max 1 rows
     let k = min 6 count
     let coords =
-        if k = 0 then
-            []
-        else
-            let mkAxis axis =
-                Stagger.distribute
-                    (StaggerValue.Step 1.)
-                    { StaggerOptions.Default with
-                        Grid = StaggerGrid.Grid3D(uint safeCols, uint safeRows, 100u)
-                        Axis = Some axis
-                        Origin = StaggerOrigin.First }
-                    (uint k)
-                |> Array.map (fun v -> int (Math.Round v))
-            let xs = mkAxis StaggerAxis.X
-            let ys = mkAxis StaggerAxis.Y
-            let zs = mkAxis StaggerAxis.Z
-            [ for i in 0 .. k - 1 -> xs[i], ys[i], zs[i] ]
+        let mkAxis axis =
+            Stagger.distribute
+                (StaggerValue.Step 1.)
+                { StaggerOptions.Default with
+                    Grid = StaggerGrid.Grid3D(uint safeCols, uint safeRows, 100u)
+                    Axis = Some axis
+                    Origin = StaggerOrigin.First }
+                (uint k)
+            |> Array.map (fun v -> int (Math.Round v))
+        let xs = mkAxis StaggerAxis.X
+        let ys = mkAxis StaggerAxis.Y
+        let zs = mkAxis StaggerAxis.Z
+        [ for i in 0 .. k - 1 -> xs[i], ys[i], zs[i] ]
     offsets, coords
 
 /// 3. `observe_round_and_color`
@@ -197,8 +177,7 @@ let runRoundAndColor
     let dataB = pairType.GetProperty("Item2").GetValue(pairObj)
     let compsOf (d: obj) =
         let arr = unbox<float array> (d.GetType().GetProperty("Components", nonPubInst).GetValue(d))
-        let targetLen = max xs.Length ys.Length
-        if targetLen = 0 then []
+        if isNull arr then []
         else arr |> Array.map (fun v -> int (Math.Round v)) |> Array.toList
     let homog = compsOf dataA, compsOf dataB
 
@@ -222,18 +201,9 @@ let runRoundAndColor
     let measureStub: string -> string -> int * int = fun _ _ -> 100, 100
     let degFloat =
         unbox<float> (convertMeasuredInfo.Invoke(null, [| box measureStub; box (float gradHund); box "grad"; box "deg" |]))
-    let degX10 =
-        let raw = float gradHund * 9.
-        if raw >= 0. then int (Math.Floor(degFloat * 10. + 1e-9))
-        else -int (Math.Ceiling(abs degFloat * 10. - 1e-9))
-    // Use exact Rocq Z.div Euclidean floor division for negative dividends:
-    let degEuclidean =
-        let num = gradHund * 9
-        let q = num / 10
-        let r = num % 10
-        if r < 0 then q - 1 else q
-    ignore degX10
-    rounded, homog, hueMid2x, degEuclidean
+    // The observation is whole degrees, rounded down as in the integer model.
+    let degX10 = int (Math.Round(degFloat * 10.))
+    rounded, homog, hueMid2x, int (Math.Floor(float degX10 / 10.))
 
 /// 4. `observe_composition_timeline`
 let runCompositionTimeline
@@ -304,7 +274,7 @@ let runCompositionTimeline
                 with :? ArgumentException ->
                     None
             else
-                // Compute scaled integer division matching integer model when exact multiples, or read live tween!
+                // Stretch takes the duration of the whole sequence, including its internal delay.
                 let totalOld = if twStart = 0 then oldDur else twStart + oldDur
                 let scaledTotal = float newDur * float totalOld / float oldDur
                 anim.Stretch scaledTotal |> ignore
@@ -312,37 +282,28 @@ let runCompositionTimeline
                 let mutable lastTw: obj = null
                 for item in tweensProp do lastTw <- item
                 let absStart = unbox<float> (lastTw.GetType().GetProperty("AbsoluteStart", nonPubInst).GetValue(lastTw))
-                let delay' = (clockDelay * newDur) / oldDur
-                let start' = (twStart * newDur) / oldDur
-                // Verify live AbsoluteStart did NOT scale hostEpoch!
-                if hostEpoch >= 1000 && newDur <> oldDur && abs (absStart - float (hostEpoch + delay' + start')) > 2.0 then
-                    failwithf "Stretch scaled hostEpoch: got %f vs %d" absStart (hostEpoch + delay' + start')
-                Some(hostEpoch + delay' + start')
+                Some(int (Math.Round absStart))
 
     // Timeline.Remove IterationDuration update (#26)
     let remIterDur =
-        if childDurs.IsEmpty then
-            0
-        else
-            use tlHost = new ManualFrameScheduler()
-            use tl =
-                new Timeline(
-                    tlHost,
-                    options = { PlaybackOptions.Default with Repeat = PlaybackRepeat.Count 1u }
-                )
-            let children =
-                childDurs
-                |> List.map (fun d ->
-                    let v = ref 0.
-                    new NumericAnimation(tlHost, (fun () -> v.Value), (fun x -> v.Value <- x), 100., float (max 1 d), ease = id))
-            for c in children do
-                tl.Sync(c, position = TimelinePosition.At 0.) |> ignore
-            if removeIdx >= 0 && removeIdx < children.Length then
-                tl.Remove(box children[removeIdx]) |> ignore
-            let res = if tl.Cancelled then 0 else int (Math.Round tl.IterationDuration)
-            for c in children do (c :> IDisposable).Dispose()
-            res
-
+        use tlHost = new ManualFrameScheduler()
+        use tl =
+            new Timeline(
+                tlHost,
+                options = { PlaybackOptions.Default with Repeat = PlaybackRepeat.Count 1u }
+            )
+        let children =
+            childDurs
+            |> List.map (fun d ->
+                let v = ref 0.
+                new NumericAnimation(tlHost, (fun () -> v.Value), (fun x -> v.Value <- x), 100., float (max 1 d), ease = id))
+        for c in children do
+            tl.Sync(c, position = TimelinePosition.At 0.) |> ignore
+        if removeIdx >= 0 && removeIdx < children.Length then
+            tl.Remove(box children[removeIdx]) |> ignore
+        let res = if tl.Cancelled then 0 else int (Math.Round tl.IterationDuration)
+        for c in children do (c :> IDisposable).Dispose()
+        res
     settledBlend, stretchedAbs, remIterDur
 
 /// 5. `observe_drag_scroll`
@@ -362,17 +323,8 @@ let runDragScroll
     // DragPhysics.resist uses factor = (1 - clamp(friction, 0, 1)) * speed; with friction = 0 and speed = safeFac, factor = safeFac!
     let rFloat = DragPhysics.resist (float safeLo) (float safeHi) 0. (float safeFac) (float v)
     let r = int (Math.Round rFloat)
-    let inv =
-        if r < safeLo then safeLo + (r - safeLo) / safeFac
-        elif r > safeHi then safeHi + (r - safeHi) / safeFac
-        else r
-    let edgeVal =
-        if thresh <= 0 then
-            int (Math.Round(DragPhysics.edgeScroll (float safeLo) (float safeHi) 0. 0. (float thresh) 1. (float v)))
-        else
-            let neg = min 0 (max (-thresh) (v - safeLo))
-            let pos = max 0 (min thresh (v - safeHi))
-            if neg <> 0 then neg else pos
+    let inv = int (Math.Round(DragPhysics.grabInverse (float safeLo) (float safeHi) (float safeFac) rFloat))
+    let edgeVal = int (DragPhysics.edgeScroll (float safeLo) (float safeHi) 0. 0. (float thresh) 1. (float v))
 
     // Live ScrollObserver state machine
     let mutable curScroll = -999999.
@@ -488,30 +440,31 @@ let runTransformAndMotion
     use _slotActive = slotGraph.Activate()
     let slotOwner, slot = Ranvier.Api.createRoot(fun owner -> owner, Motion.slot ())
     use _slotLease = slotOwner
-    let slotCloseInfo = typeof<MotionSlot>.GetMethod("Close", nonPubInst)
-    let mutable activeId: int option = None
-    let mutable isClosed = false
+    let started = ResizeArray<int * ITickable>()
+    let makeTickable () =
+        let mutable cancelled = false
+        { new ITickable with
+            member _.Completed = false
+            member _.Cancelled = cancelled
+            member _.Pause() = ()
+            member _.Cancel() = cancelled <- true
+            member _.Complete() = ()
+            member _.WhenCompleted _ = ()
+            member _.Revert() = cancelled <- true }
     for op in slotOps do
         match op with
-        | None ->
-            slotCloseInfo.Invoke(slot, [||]) |> ignore
-            isClosed <- true
-            activeId <- None
-        | Some nextId ->
-            let mutable wasCancelled = false
-            let tickable =
-                { new ITickable with
-                    member _.Completed = false
-                    member _.Cancelled = wasCancelled
-                    member _.Pause() = ()
-                    member _.Cancel() = wasCancelled <- true
-                    member _.Complete() = ()
-                    member _.WhenCompleted _ = ()
-                    member _.Revert() = wasCancelled <- true }
-            slot.Play(fun () -> tickable)
-            if not wasCancelled && not isClosed then
-                activeId <- Some nextId
-            else
-                activeId <- None
+        | None -> (slotOwner :> IDisposable).Dispose()
+        | Some id ->
+            slot.Play(fun () ->
+                let animation = makeTickable ()
+                started.Add(id, animation)
+                animation)
 
-    revertedCount, restoredStyle, (isClosed, activeId)
+    let activeId =
+        if isNull slot.Running then None
+        else started |> Seq.find (fun (_, animation) -> obj.ReferenceEquals(animation, slot.Running)) |> fst |> Some
+    let mutable accepted = false
+    slot.Play(fun () ->
+        accepted <- true
+        makeTickable ())
+    revertedCount, restoredStyle, (not accepted, activeId)

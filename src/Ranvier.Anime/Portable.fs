@@ -151,8 +151,9 @@ module Follow =
             member _.Revert() =
                 if not reverted then
                     reverted <- true
-                    current |> ValueOption.iter (fun animation -> animation.Cancel())
-                    restore ()
+                    CompositionRestoration.run (fun attempt ->
+                        current |> ValueOption.iter (fun animation -> attempt animation.Cancel)
+                        attempt restore)
 
     // One retargetable track for the follower's life, written through the element's transform cache.
     [<Sealed>]
@@ -193,11 +194,11 @@ module Follow =
                 if not reverted then
                     reverted <- true
 
-                    match held with
-                    | ValueSome (struct (group, _)) -> group.Cancel()
-                    | ValueNone -> ()
-
-                    ElementTransforms.revertComponents element [| canonical, inlineOrig |] priority
+                    CompositionRestoration.run (fun attempt ->
+                        match held with
+                        | ValueSome (struct (group, _)) -> attempt group.Cancel
+                        | ValueNone -> ()
+                        attempt (fun () -> ElementTransforms.revertComponents element [| canonical, inlineOrig |] priority))
 
     /// <summary>
     /// Follows a value with the element's <c>property</c>: the first value is set at once, later ones animate from
@@ -286,8 +287,9 @@ module Follow =
             member _.Revert() =
                 if not reverted then
                     reverted <- true
-                    current |> ValueOption.iter (fun animation -> animation.Cancel())
-                    root.Dispose()
+                    CompositionRestoration.run (fun attempt ->
+                        current |> ValueOption.iter (fun animation -> attempt animation.Cancel)
+                        attempt root.Dispose)
 
     /// <summary>
     /// On an SVG geometry element: draws the stroke from its start to the fraction <c>initial</c>, in 0..1, at once; each
@@ -318,7 +320,7 @@ module Follow =
 
             DrawFollower(services, root, last, Portable.withComputed services options)
         with _ ->
-            root.Dispose()
+            try root.Dispose() with _ -> ()
             reraise ()
 
     let private svgNamespace = "http://www.w3.org/2000/svg"
@@ -337,12 +339,14 @@ module Follow =
         let mutable reverted = false
 
         let cancelStep () =
-            current |> ValueOption.iter (fun animation -> animation.Cancel())
+            let animation, morph, root = current, activeMorph, morphRoot
             current <- ValueNone
-            activeMorph |> ValueOption.iter (fun morph -> morph.Close())
             activeMorph <- ValueNone
-            morphRoot |> ValueOption.iter (fun r -> r.Dispose())
             morphRoot <- ValueNone
+            CompositionRestoration.run (fun attempt ->
+                animation |> ValueOption.iter (fun a -> attempt a.Cancel)
+                morph |> ValueOption.iter (fun m -> attempt m.Close)
+                root |> ValueOption.iter (fun r -> attempt r.Dispose))
 
         interface Follower<string> with
             member _.To(shape: string) =
@@ -376,7 +380,7 @@ module Follow =
                                 element.setAttribute(attribute, shape))
                         current <- ValueSome animation
                     with _ ->
-                        cancelStep ()
+                        try cancelStep () with _ -> ()
                         reraise ()
 
             member _.Pause() = current |> ValueOption.iter (fun animation -> animation.Pause() |> ignore)
@@ -384,10 +388,11 @@ module Follow =
             member _.Revert() =
                 if not reverted then
                     reverted <- true
-                    cancelStep ()
-
-                    if isNull original then element.removeAttribute attribute
-                    else element.setAttribute(attribute, original)
+                    CompositionRestoration.run (fun attempt ->
+                        attempt cancelStep
+                        attempt (fun () ->
+                            if isNull original then element.removeAttribute attribute
+                            else element.setAttribute(attribute, original)))
 
     /// <summary>
     /// On a <c>path</c>, <c>polygon</c> or <c>polyline</c>: the first <c>To</c> sets the shape, a <c>d</c> or

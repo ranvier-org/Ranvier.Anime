@@ -9,6 +9,11 @@ open System.Collections.Frozen
 open Ranvier
 open Ranvier.Dom
 
+type private ScopeEpoch(owner: Owner) =
+    member _.Owner = owner
+    member val Resources = ResizeArray<unit -> unit>()
+    member val Cleanups = ResizeArray<unit -> unit>()
+
 /// <summary>A refreshable group of animation resources attached to a Ranvier owner.</summary>
 /// <remarks>All operations require its graph thread. Revert ends the lifetime; repeated calls are harmless.</remarks>
 type Scope(?root: ParentNode, ?defaults: PlaybackOptions, ?clockDefaults: PlaybackDefaults, ?animationDefaults: AnimationDefaults, ?media: MediaQueryProvider, ?mediaQueries: seq<string * string>) as this =
@@ -28,10 +33,9 @@ type Scope(?root: ParentNode, ?defaults: PlaybackOptions, ?clockDefaults: Playba
     let lifetime = Api.runWithOwner parent (fun () -> Api.createRoot id)
     let persistent = Api.runWithOwner lifetime (fun () -> Api.createRoot id)
     let regularLifetime = Api.runWithOwner lifetime (fun () -> Api.createRoot id)
-    let mutable epoch = Api.runWithOwner regularLifetime (fun () -> Api.createRoot id)
+    let newEpoch () = ScopeEpoch(Api.runWithOwner regularLifetime (fun () -> Api.createRoot id))
+    let mutable epoch = newEpoch()
     let constructors = ResizeArray<Scope -> (unit -> unit) option>()
-    let cleanups = ResizeArray<unit -> unit>()
-    let resources = ResizeArray<unit -> unit>()
     let onceCleanups = ResizeArray<unit -> unit>()
     let onceResources = ResizeArray<unit -> unit>()
     let onceSlots = ResizeArray<obj>()
@@ -58,10 +62,9 @@ type Scope(?root: ParentNode, ?defaults: PlaybackOptions, ?clockDefaults: Playba
         assertThread()
         if disposed || parent.IsDisposed || lifetime.IsDisposed then raise(ObjectDisposedException "Scope")
     let reverse (items: ResizeArray<unit -> unit>) (errors: ResizeArray<exn>) =
-        let snapshot = items.ToArray()
+        for index = items.Count - 1 downto 0 do
+            try items[index]() with error -> errors.Add error
         items.Clear()
-        for index = snapshot.Length - 1 downto 0 do
-            try snapshot[index]() with error -> errors.Add error
     let fail (errors: ResizeArray<exn>) =
         if errors.Count > 0 then
             faults.AddRange errors
@@ -70,11 +73,6 @@ type Scope(?root: ParentNode, ?defaults: PlaybackOptions, ?clockDefaults: Playba
         let offset = owner.ErrorCount
         try owner.Dispose() with error -> errors.Add error
         errors.AddRange(owner.ErrorsFrom offset)
-    let cleanupRegular errors =
-        let previousEpoch = epoch
-        reverse resources errors
-        reverse cleanups errors
-        disposeOwner previousEpoch errors
     do
         assertThread()
         if parent.IsDisposed then
@@ -140,14 +138,14 @@ type Scope(?root: ParentNode, ?defaults: PlaybackOptions, ?clockDefaults: Playba
         CurrentScope.Value <- this
         try ScopePlaybackContext.run clockDefaults (fun () ->
             matches <- (queries |> Seq.map(fun (name,query) -> KeyValuePair(name,query.Matches))).ToFrozenDictionary(StringComparer.Ordinal)
-            ScopeRegistration.runOwned register (fun () -> if once then persistent else epoch)
+            ScopeRegistration.runOwned register (fun () -> if once then persistent else epoch.Owner)
                 (fun () -> not disposed && generation = expected && not parent.IsDisposed) (fun () ->
-                Api.runWithOwner (if once then persistent else epoch) (fun () -> Api.untrack(fun () -> callback this))))
+                Api.runWithOwner (if once then persistent else epoch.Owner) (fun () -> Api.untrack(fun () -> callback this))))
         finally CurrentScope.Value <- previous
     /// <summary>Registers restoration in the regular or once group selected by the latest Add or AddOnce.</summary>
     member _.Register(revert: unit -> unit) =
         live()
-        (if once then onceResources else resources).Add revert
+        (if once then onceResources else epoch.Resources).Add revert
     /// <summary>Executes immediately and reruns after each refresh; optional cleanup runs after registered resources.</summary>
     member _.Add(constructor: Scope -> (unit -> unit) option) =
         live()
@@ -156,7 +154,7 @@ type Scope(?root: ParentNode, ?defaults: PlaybackOptions, ?clockDefaults: Playba
         let expected = generation
         this.Execute(fun scope ->
             constructor scope |> Option.iter(fun cleanup ->
-                if disposed || generation <> expected then cleanup() else cleanups.Add cleanup))
+                if disposed || generation <> expected then cleanup() else epoch.Cleanups.Add cleanup))
         this
     /// <summary>Executes a positional once slot; the same slot survives subsequent refreshes.</summary>
     member _.AddOnce(constructor: Scope -> (unit -> unit) option) =
@@ -213,16 +211,19 @@ type Scope(?root: ParentNode, ?defaults: PlaybackOptions, ?clockDefaults: Playba
         let expected = generation
         onceIndex <- 0
         this.Execute(fun _ ->
-            let errors = ResizeArray<exn>()
-            cleanupRegular errors
             if not disposed && generation = expected then
-                epoch <- Api.runWithOwner regularLifetime (fun () -> Api.createRoot id)
-            fail errors
-            for constructor in constructors.ToArray() do
-                if not disposed && generation = expected then
-                    Api.runWithOwner epoch (fun () ->
-                        constructor this |> Option.iter(fun cleanup ->
-                            if disposed || generation <> expected then cleanup() else cleanups.Add cleanup)))
+                let retiring = epoch
+                epoch <- newEpoch()
+                let errors = ResizeArray<exn>()
+                reverse retiring.Resources errors
+                reverse retiring.Cleanups errors
+                disposeOwner retiring.Owner errors
+                fail errors
+                for constructor in constructors.ToArray() do
+                    if not disposed && generation = expected then
+                        Api.runWithOwner epoch.Owner (fun () ->
+                            constructor this |> Option.iter(fun cleanup ->
+                                if disposed || generation <> expected then cleanup() else epoch.Cleanups.Add cleanup)))
         this
     /// <summary>Restores both resource groups, removes media listeners and disposes every child owner.</summary>
     member _.Revert() =
@@ -231,8 +232,8 @@ type Scope(?root: ParentNode, ?defaults: PlaybackOptions, ?clockDefaults: Playba
             disposed <- true
             generation <- generation + 1
             let errors = ResizeArray<exn>()
-            reverse resources errors
-            reverse cleanups errors
+            reverse epoch.Resources errors
+            reverse epoch.Cleanups errors
             reverse onceResources errors
             reverse onceCleanups errors
             for _,query in queries do
@@ -245,7 +246,7 @@ type Scope(?root: ParentNode, ?defaults: PlaybackOptions, ?clockDefaults: Playba
             data.Clear()
             onceIndex <- 0
             matches <- FrozenDictionary<string,bool>.Empty
-            disposeOwner epoch errors
+            disposeOwner epoch.Owner errors
             disposeOwner regularLifetime errors
             disposeOwner persistent errors
             disposeOwner lifetime errors

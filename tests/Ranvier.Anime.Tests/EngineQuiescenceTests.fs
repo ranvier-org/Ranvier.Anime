@@ -27,7 +27,8 @@ type private LateHost(?disposeError:exn) =
     interface IDisposable with member _.Dispose()=frames.Clear()
 
 let private near label expected actual=
-    if abs(expected-actual)>1e-7 then failtestf "%s expected %.12g actual %.12g" label expected actual
+    if not (Double.IsFinite expected && Double.IsFinite actual && abs(expected-actual) <= 1e-7) then
+        failtestf "%s expected %.12g actual %.12g" label expected actual
 
 let private replay (fixture:JsonElement) late =
     use host=new LateHost()

@@ -1313,6 +1313,41 @@ let private slotOwnsAnimations (clock: Clock) =
         ((true, false, true), (true, true, false), 3)
         ((replaced > 0. && firstHeld, snd grabbed, secondHeld), (playing, xOf third = disposed, spring.Playing), starts.Value)
 
+[<Emit("({ cancelled: false, cancel() { this.cancelled = true; $0(); } })")>]
+let private cancelProbe (onCancel: unit -> unit) : Ranvier.Anime.ITickable = jsNative
+
+let private reentrantSlot (_: Clock) =
+    use graph = new Graph ()
+    use active = graph.Activate ()
+    let owner, slot = Api.createRoot (fun owner -> owner, Motion.slot ())
+    use lease = owner
+    let mutable previousCancels = 0
+    let previous =
+        cancelProbe (fun () ->
+            previousCancels <- previousCancels + 1
+            if previousCancels = 1 then slot.Stop ())
+    slot.Play (fun () -> previous)
+    slot.Stop ()
+    equal (1, true) (previousCancels, isNull slot.Running)
+
+    let mutable winnerCancels = 0
+    let mutable rejectedCancels = 0
+    let winner = cancelProbe (fun () -> winnerCancels <- winnerCancels + 1)
+    let rejected = cancelProbe (fun () -> rejectedCancels <- rejectedCancels + 1)
+    slot.Play (fun () ->
+        slot.Play (fun () -> winner)
+        rejected)
+    equal (0, 1, true) (winnerCancels, rejectedCancels, obj.ReferenceEquals(slot.Running, winner))
+
+    let mutable lateCancels = 0
+    let late = cancelProbe (fun () -> lateCancels <- lateCancels + 1)
+    slot.Play (fun () ->
+        owner.Dispose ()
+        late)
+    slot.Stop ()
+    slot.Play (fun () -> failwith "a closed slot started a factory")
+    equal (1, 1, true) (winnerCancels, lateCancels, isNull slot.Running)
+
 [<Emit("$0.motionRect = { left: $1, top: $2, width: 300, height: 90 }")>]
 let private placeAt (element: obj) (left: float) (top: float) : unit = jsNative
 
@@ -1505,6 +1540,7 @@ let cases: (string * (Clock -> unit)) array =
             [| "the README tile springs home through its slot", tileSpringsHome |]
             [|
                 "a slot replaces its animation, a grab cancels it, and disposal cancels it and refuses later plays", slotOwnsAnimations
+                "reentrant stops, plays and disposal preserve slot ownership", reentrantSlot
                 "follow applies the shared unit unless the property names its own", followUnit
             |]
             [|

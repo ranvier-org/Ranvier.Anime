@@ -36,7 +36,7 @@ module DraggableReleaseTests =
     open System.Text.Json
     
     
-    let compareFixture (fixture:JsonElement) =
+    let compareFixture (pausedSamples:JsonElement option) (fixture:JsonElement) =
         let frames=ReleaseManualFrames()
         let initialCoordinates=fixture.GetProperty("initialCoordinates").EnumerateArray() |> Seq.map _.GetDouble() |> Seq.toArray
         let mutable x=initialCoordinates[0]
@@ -83,14 +83,25 @@ module DraggableReleaseTests =
             | "disable" -> controller.Disable()
             | "enable" -> controller.Enable()
             | _ -> frames.AdvanceBy(step.GetProperty("after").GetDouble())
+            // The native Disable also pauses the pointer ticker. Only differing samples come from that oracle run.
+            let expected =
+                match pausedSamples with
+                | Some samples when samples.TryGetProperty(string index) |> fst ->
+                    let sampleWithPause = samples.GetProperty(string index)
+                    Expect.isTrue (equal step (sampleWithPause.GetProperty "step")) "paused trace input"
+                    sampleWithPause
+                | _ -> sample
             let actual=snapshot()
             let actualEvents=JsonSerializer.SerializeToElement(events.ToArray())
-            if not(equal (sample.GetProperty "state") actual) || not(equal (sample.GetProperty "events") actualEvents) then
-                failures.Add(sprintf "%s step%d %s expected=%s %s actual=%s %s" (fixture.GetProperty("name").GetString()) index (step.ToString()) (sample.GetProperty("state").ToString()) (sample.GetProperty("events").ToString()) (actual.ToString()) (actualEvents.ToString()))
+            if not(equal (expected.GetProperty "state") actual) || not(equal (expected.GetProperty "events") actualEvents) then
+                failures.Add(sprintf "%s step%d %s expected=%s %s actual=%s %s" (fixture.GetProperty("name").GetString()) index (step.ToString()) (expected.GetProperty("state").ToString()) (expected.GetProperty("events").ToString()) (actual.ToString()) (actualEvents.ToString()))
         failures.ToArray()
     
     let disableVelocityTraceTests fixturePath =
         use document=JsonDocument.Parse(System.IO.File.ReadAllText fixturePath)
+        let pausedPath = IO.Path.Combine(AppContext.BaseDirectory,"reference","release-pause-pointer.json")
+        use pausedDocument = JsonDocument.Parse(IO.File.ReadAllText pausedPath)
+        let pausedByName = pausedDocument.RootElement.Clone()
         let fixtures=document.RootElement.GetProperty("fixtures").EnumerateArray() |> Seq.map _.Clone() |> Seq.toArray
         testList "Draggable full source release traces" [
             testSequenced <| testCase "unit-scaled velocity limits preserve physical release distance and duration" (fun _ ->
@@ -119,6 +130,10 @@ module DraggableReleaseTests =
 
             for fixture in fixtures do
                 testCase (fixture.GetProperty("name").GetString()) <| fun _ ->
-                    let failures=compareFixture fixture
+                    let pausedSamples =
+                        match pausedByName.TryGetProperty(fixture.GetProperty("name").GetString()) with
+                        | true, samples -> Some samples
+                        | _ -> None
+                    let failures=compareFixture pausedSamples fixture
                     Expect.equal failures [||] (String.concat "\n" failures)
         ]

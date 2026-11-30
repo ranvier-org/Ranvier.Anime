@@ -76,6 +76,22 @@ module DraggableControllerTests =
                 for _ in 1..12 do frames.Step 17.
                 Expect.equal (writes,x,y) before "Cancellation prevents later writes"
                 Expect.equal frames.Pending 0 "All owned frames removed"
+            testCase "disable drains pointer frames and enable accepts a new gesture" <| fun _ ->
+                let frames=DragManualFrames()
+                let mutable x,y=0.,0.
+                use controller=new Draggable(frames.Scheduler,NumericProperty((fun()->x),(fun v->x<-v)),NumericProperty((fun()->y),(fun v->y<-v)))
+                controller.Grab(0.,0.)
+                controller.Move(30.,20.)
+                Expect.isGreaterThan frames.Pending 0 "Pointer frame scheduled"
+                controller.Disable()
+                for _ in 1..12 do frames.Step 17.
+                Expect.equal frames.Pending 0 "Disabled pointer ticker drained"
+                Expect.equal (x,y) (0.,0.) "Pending move discarded"
+                controller.Enable()
+                controller.Grab(0.,0.)
+                controller.Move(12.,8.)
+                for _ in 1..6 do frames.Step 17.
+                Expect.equal (x,y) (12.,8.) "New gesture rendered"
             testCase "disabled axis stays captured while enabled axis moves" <| fun _ ->
                 let frames=DragManualFrames()
                 let mutable x=7.

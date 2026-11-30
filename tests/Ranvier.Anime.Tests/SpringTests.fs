@@ -163,6 +163,12 @@ let tests = testList "upstream springs" [
         spring.Ease 1. |> ignore
         Expect.equal calls 2 "second forward crossing"
 
+    testCase "overdamped backward extrapolation saturates with the dominant mode's sign" <| fun _ ->
+        for velocity, expected in [0., Double.MaxValue; 100., -Double.MaxValue] do
+            let spring = Spring(mass = 1., stiffness = 100., damping = 40., velocity = velocity)
+            for time in [-100.; -1000.; -Double.MaxValue] do
+                Expect.equal (spring.Solve time) expected $"velocity {velocity} at {time}"
+
     testCase "nonfinite parameters are rejected" <| fun _ ->
         Expect.throwsT<ArgumentException> (fun () -> Spring(stiffness = nan) |> ignore) "nonfinite stiffness"
 ]

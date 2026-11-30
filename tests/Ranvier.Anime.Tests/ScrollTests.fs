@@ -124,6 +124,31 @@ let tests =
             observer.Refresh(); observer.Refresh()
             Expect.equal reads 2 "refresh reevaluates options"
 
+        testCase "reverting during measurement leaves the observer unready" <| fun _ ->
+            let mutable duringMeasure = ignore
+            use observer = new ScrollObserver((fun () -> 0.,false),(fun () -> duringMeasure(); geometry))
+            duringMeasure <- observer.Revert
+            observer.Refresh()
+            Expect.isTrue observer.Reverted "measurement ended observation"
+            Expect.isFalse observer.Ready "reverted geometry is discarded"
+            Expect.isEmpty observer.Coordinates "no stale bounds"
+
+        testCase "a nested refresh keeps its geometry and thresholds" <| fun _ ->
+            let mutable duringMeasure = ignore
+            let mutable first = true
+            let inner = {geometry with Offset=geometry.Offset+200.}
+            let measure () =
+                if first then
+                    first <- false
+                    duringMeasure()
+                    geometry
+                else inner
+            use observer = new ScrollObserver((fun () -> 0.,false),measure)
+            duringMeasure <- observer.Refresh
+            observer.Refresh()
+            Expect.equal observer.Offset inner.Offset "nested geometry"
+            Expect.equal observer.OffsetStart (inner.Offset-inner.ContainerSize) "nested entry bound"
+
         testCase "measurement restores linked current time with muted callbacks even when measurement throws" <| fun _ ->
             let clock = new Ranvier.Dom.ManualFrameScheduler()
             use timer = new Timer(clock,1000u)

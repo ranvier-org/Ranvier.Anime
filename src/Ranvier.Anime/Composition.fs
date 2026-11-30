@@ -45,7 +45,7 @@ module private BlendSimd =
             dst[i] <- dst[i] + src[i]
             i <- i + 1
 
-module private CompositionRestoration =
+module internal CompositionRestoration =
     let run restore =
         let mutable failure = None
         let attempt action =
@@ -1848,12 +1848,12 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] ComposedAnimation
         restoreVersion <- restoreVersion + 1
         cancelled <- true
         manager.UnregisterAnimation this
-        detachSiblings false
-        clock.Cancel()
+        CompositionRestoration.run (fun attempt ->
+            attempt (fun () -> detachSiblings false)
+            attempt clock.Cancel)
 
     member internal this.RevertValues(inlineStylesOnly: bool) =
         let version = restoreVersion
-        if not clock.Cancelled then clock.Pause() |> ignore
         let transformRestores = Dictionary<Element, ResizeArray<ComposedTween>>(HashIdentity.Reference)
         let restored = Dictionary<obj, HashSet<string>>(HashIdentity.Reference)
         let eligible (tw:ComposedTween) =
@@ -1935,6 +1935,7 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] ComposedAnimation
                     | None, _ -> bag.Remove tw.Property
                 | _ -> ()
         CompositionRestoration.run (fun attempt ->
+            if not clock.Cancelled then attempt clock.Pause
             for tw in tweens.ToArray() do
                 if eligible tw && firstSnapshot tw then attempt (fun () -> restore tw)
             for KeyValue(el, list) in transformRestores do
@@ -1949,9 +1950,11 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] ComposedAnimation
     /// <remarks>A completed animation, whose clock <c>Complete</c> cancelled, still restores its values, as anime's revert does.</remarks>
     member this.Revert() =
         if not cancelled then
-            if not clock.Cancelled then clock.Seek(0., muteCallbacks = true)
-            this.RevertValues false
-            this.Cancel()
+            cancelled <- true
+            CompositionRestoration.run (fun attempt ->
+                if not clock.Cancelled then attempt (fun () -> clock.Seek(0., muteCallbacks = true))
+                attempt (fun () -> this.RevertValues false)
+                attempt this.Cancel)
         this
 
     /// <summary>Restores original property values and cancels playback. Passing false skips the rewind sample.</summary>
@@ -2218,12 +2221,17 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] ComposedTimeline
     /// <summary>Reverts all children in reverse order and cancels this timeline.</summary>
     member this.Revert() =
         if not cancelled then
-            clock.Seek(0., muteCallbacks = true)
-            for i in entries.Count - 1 .. -1 .. 0 do
-                let _, child = entries[i]
-                child.RevertValues false
-                child.Cancel()
-            this.Cancel()
+            cancelled <- true
+            let children = getEntriesSnapshot()
+            CompositionRestoration.run (fun attempt ->
+                if not clock.Cancelled then attempt (fun () -> clock.Seek(0., muteCallbacks = true))
+                for i = children.Length - 1 downto 0 do
+                    let _, child = children[i]
+                    attempt (fun () -> child.RevertValues false)
+                    attempt child.Cancel
+                entries.Clear()
+                entriesSnapshot <- null
+                attempt clock.Cancel)
         this
 
     /// <summary>Restores children in reverse order, optionally skipping the timeline rewind sample.</summary>
@@ -2245,10 +2253,12 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] ComposedTimeline
     /// <summary>Cancels this timeline and all owned children.</summary>
     member _.Cancel() =
         cancelled <- true
-        for _, child in entries do child.Cancel()
+        let children = getEntriesSnapshot()
         entries.Clear()
         entriesSnapshot <- null
-        clock.Cancel()
+        CompositionRestoration.run (fun attempt ->
+            for _, child in children do attempt child.Cancel
+            attempt clock.Cancel)
 
     /// <summary>Maps observable completion to the callback result.</summary>
     member this.ThenResult<'T>(callback: ComposedTimeline -> 'T) : Threading.Tasks.Task<'T> =

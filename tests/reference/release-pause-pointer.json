@@ -1,0 +1,926 @@
+{
+  "disableBeforeFrame": {
+    "3": {
+      "step": {
+        "op": "frame",
+        "after": 17
+      },
+      "clock": 17,
+      "state": {
+        "x": 0,
+        "y": 0,
+        "destX": 0,
+        "destY": 0,
+        "deltaX": 0,
+        "deltaY": 0,
+        "velocity": 0,
+        "angle": 0,
+        "grabbed": false,
+        "dragged": false,
+        "released": false,
+        "manual": false
+      },
+      "events": []
+    },
+    "4": {
+      "step": {
+        "op": "frame",
+        "after": 17
+      },
+      "clock": 34,
+      "state": {
+        "x": 0,
+        "y": 0,
+        "destX": 0,
+        "destY": 0,
+        "deltaX": 0,
+        "deltaY": 0,
+        "velocity": 0,
+        "angle": 0,
+        "grabbed": false,
+        "dragged": false,
+        "released": false,
+        "manual": false
+      },
+      "events": []
+    },
+    "5": {
+      "step": {
+        "op": "enable"
+      },
+      "clock": 34,
+      "state": {
+        "x": 0,
+        "y": 0,
+        "destX": 0,
+        "destY": 0,
+        "deltaX": 0,
+        "deltaY": 0,
+        "velocity": 0,
+        "angle": 0,
+        "grabbed": false,
+        "dragged": false,
+        "released": false,
+        "manual": false
+      },
+      "events": []
+    },
+    "6": {
+      "step": {
+        "op": "down"
+      },
+      "clock": 34,
+      "state": {
+        "x": 0,
+        "y": 0,
+        "destX": 0,
+        "destY": 0,
+        "deltaX": 0,
+        "deltaY": 0,
+        "velocity": 0,
+        "angle": 0,
+        "grabbed": true,
+        "dragged": false,
+        "released": false,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Grab",
+          "state": {
+            "x": 0,
+            "y": 0,
+            "velocity": 0,
+            "grabbed": true,
+            "dragged": false,
+            "released": false
+          }
+        }
+      ]
+    },
+    "7": {
+      "step": {
+        "op": "move",
+        "x": 10,
+        "y": 5
+      },
+      "clock": 34,
+      "state": {
+        "x": 0,
+        "y": 0,
+        "destX": 0,
+        "destY": 0,
+        "deltaX": 0,
+        "deltaY": 0,
+        "velocity": 0,
+        "angle": 0,
+        "grabbed": true,
+        "dragged": true,
+        "released": false,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Drag",
+          "state": {
+            "x": 0,
+            "y": 0,
+            "velocity": 0,
+            "grabbed": true,
+            "dragged": true,
+            "released": false
+          }
+        }
+      ]
+    },
+    "8": {
+      "step": {
+        "op": "frame",
+        "after": 17
+      },
+      "clock": 51,
+      "state": {
+        "x": 10,
+        "y": 5,
+        "destX": 10,
+        "destY": 5,
+        "deltaX": 0,
+        "deltaY": 5,
+        "velocity": 0.21922,
+        "angle": 0.4636476090008061,
+        "grabbed": true,
+        "dragged": true,
+        "released": false,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 10,
+            "y": 0,
+            "velocity": 0,
+            "grabbed": true,
+            "dragged": true,
+            "released": false
+          }
+        },
+        {
+          "event": "Update",
+          "state": {
+            "x": 10,
+            "y": 5,
+            "velocity": 0,
+            "grabbed": true,
+            "dragged": true,
+            "released": false
+          }
+        }
+      ]
+    },
+    "9": {
+      "step": {
+        "op": "up"
+      },
+      "clock": 51,
+      "state": {
+        "x": 10,
+        "y": 5,
+        "destX": 39.41145,
+        "destY": 19.70572,
+        "deltaX": 0,
+        "deltaY": 5,
+        "velocity": 0.21922,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Release",
+          "state": {
+            "x": 10,
+            "y": 5,
+            "velocity": 0.21922,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "10": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 136,
+      "state": {
+        "x": 18.5554,
+        "y": 9.2777,
+        "destX": 39.41145,
+        "destY": 19.70572,
+        "deltaX": 8.555399999999999,
+        "deltaY": 4.277699999999999,
+        "velocity": 0.21922,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 18.5554,
+            "y": 9.2777,
+            "velocity": 0.21922,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "11": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 221,
+      "state": {
+        "x": 24.2965,
+        "y": 12.1483,
+        "destX": 39.41145,
+        "destY": 19.70572,
+        "deltaX": 5.741100000000003,
+        "deltaY": 2.8706000000000014,
+        "velocity": 0.21922,
+        "angle": 0.46365457628245144,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 24.2965,
+            "y": 12.1483,
+            "velocity": 0.21922,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "12": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 306,
+      "state": {
+        "x": 28.6974,
+        "y": 14.3487,
+        "destX": 39.41145,
+        "destY": 19.70572,
+        "deltaX": 4.4008999999999965,
+        "deltaY": 2.2003999999999984,
+        "velocity": 0.11253,
+        "angle": 0.46363851990953375,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 28.6974,
+            "y": 14.3487,
+            "velocity": 0.21922,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "13": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 391,
+      "state": {
+        "x": 32.0077,
+        "y": 16.0039,
+        "destX": 39.41145,
+        "destY": 19.70572,
+        "deltaX": 3.3103000000000016,
+        "deltaY": 1.6552000000000024,
+        "velocity": 0.07551,
+        "angle": 0.46365969242476496,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 32.0077,
+            "y": 16.0039,
+            "velocity": 0.11253,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "14": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 476,
+      "state": {
+        "x": 34.444,
+        "y": 17.222,
+        "destX": 39.41145,
+        "destY": 19.70572,
+        "deltaX": 2.436300000000003,
+        "deltaY": 1.2180999999999997,
+        "velocity": 0.05789,
+        "angle": 0.46363119052674,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 34.444,
+            "y": 17.222,
+            "velocity": 0.07551,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "15": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 561,
+      "state": {
+        "x": 36.1921,
+        "y": 18.0961,
+        "destX": 39.41145,
+        "destY": 19.70572,
+        "deltaX": 1.7481000000000009,
+        "deltaY": 0.8740999999999985,
+        "velocity": 0.04354,
+        "angle": 0.463670490725168,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 36.1921,
+            "y": 18.0961,
+            "velocity": 0.05789,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "16": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 646,
+      "state": {
+        "x": 37.4093,
+        "y": 18.7046,
+        "destX": 39.41145,
+        "destY": 19.70572,
+        "deltaX": 1.2171999999999983,
+        "deltaY": 0.6084999999999994,
+        "velocity": 0.03205,
+        "angle": 0.4635818822270996,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 37.4093,
+            "y": 18.7046,
+            "velocity": 0.04354,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "17": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 731,
+      "state": {
+        "x": 38.2269,
+        "y": 19.1134,
+        "destX": 39.41145,
+        "destY": 19.70572,
+        "deltaX": 0.8175999999999988,
+        "deltaY": 0.4087999999999994,
+        "velocity": 0.02299,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 38.2269,
+            "y": 19.1134,
+            "velocity": 0.03205,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    }
+  },
+  "disableAfterFrame": {
+    "4": {
+      "step": {
+        "op": "frame",
+        "after": 17
+      },
+      "clock": 34,
+      "state": {
+        "x": 20,
+        "y": 10,
+        "destX": 20,
+        "destY": 10,
+        "deltaX": 0,
+        "deltaY": 10,
+        "velocity": 1.31533,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": false,
+        "manual": false
+      },
+      "events": []
+    },
+    "5": {
+      "step": {
+        "op": "frame",
+        "after": 17
+      },
+      "clock": 51,
+      "state": {
+        "x": 20,
+        "y": 10,
+        "destX": 20,
+        "destY": 10,
+        "deltaX": 0,
+        "deltaY": 10,
+        "velocity": 1.31533,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": false,
+        "manual": false
+      },
+      "events": []
+    },
+    "6": {
+      "step": {
+        "op": "frame",
+        "after": 17
+      },
+      "clock": 68,
+      "state": {
+        "x": 20,
+        "y": 10,
+        "destX": 20,
+        "destY": 10,
+        "deltaX": 0,
+        "deltaY": 10,
+        "velocity": 1.31533,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": false,
+        "manual": false
+      },
+      "events": []
+    },
+    "7": {
+      "step": {
+        "op": "enable"
+      },
+      "clock": 68,
+      "state": {
+        "x": 20,
+        "y": 10,
+        "destX": 20,
+        "destY": 10,
+        "deltaX": 0,
+        "deltaY": 10,
+        "velocity": 1.31533,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": false,
+        "manual": false
+      },
+      "events": []
+    },
+    "10": {
+      "step": {
+        "op": "frame",
+        "after": 17
+      },
+      "clock": 85,
+      "state": {
+        "x": 30,
+        "y": 15,
+        "destX": 30,
+        "destY": 15,
+        "deltaX": 0,
+        "deltaY": 5,
+        "velocity": 0.16442,
+        "angle": 0.4636476090008061,
+        "grabbed": true,
+        "dragged": true,
+        "released": false,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 30,
+            "y": 10,
+            "velocity": 0,
+            "grabbed": true,
+            "dragged": true,
+            "released": false
+          }
+        },
+        {
+          "event": "Update",
+          "state": {
+            "x": 30,
+            "y": 15,
+            "velocity": 0,
+            "grabbed": true,
+            "dragged": true,
+            "released": false
+          }
+        }
+      ]
+    },
+    "11": {
+      "step": {
+        "op": "up"
+      },
+      "clock": 85,
+      "state": {
+        "x": 30,
+        "y": 15,
+        "destX": 52.05926,
+        "destY": 26.02963,
+        "deltaX": 0,
+        "deltaY": 5,
+        "velocity": 0.16442,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Release",
+          "state": {
+            "x": 30,
+            "y": 15,
+            "velocity": 0.16442,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "12": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 170,
+      "state": {
+        "x": 36.3414,
+        "y": 18.1707,
+        "destX": 52.05926,
+        "destY": 26.02963,
+        "deltaX": 6.3414,
+        "deltaY": 3.1707,
+        "velocity": 0.16442,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 36.3414,
+            "y": 18.1707,
+            "velocity": 0.16442,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "13": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 255,
+      "state": {
+        "x": 40.6132,
+        "y": 20.3066,
+        "destX": 52.05926,
+        "destY": 26.02963,
+        "deltaX": 4.271799999999999,
+        "deltaY": 2.1358999999999995,
+        "velocity": 0.16442,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 40.6132,
+            "y": 20.3066,
+            "velocity": 0.16442,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "14": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 340,
+      "state": {
+        "x": 43.9012,
+        "y": 21.9506,
+        "destX": 52.05926,
+        "destY": 26.02963,
+        "deltaX": 3.288000000000004,
+        "deltaY": 1.644000000000002,
+        "velocity": 0.08341,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 43.9012,
+            "y": 21.9506,
+            "velocity": 0.16442,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "15": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 425,
+      "state": {
+        "x": 46.3861,
+        "y": 23.193,
+        "destX": 52.05926,
+        "destY": 26.02963,
+        "deltaX": 2.484899999999996,
+        "deltaY": 1.2424,
+        "velocity": 0.05619,
+        "angle": 0.4636315116439941,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 46.3861,
+            "y": 23.193,
+            "velocity": 0.08341,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "16": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 510,
+      "state": {
+        "x": 48.2248,
+        "y": 24.1124,
+        "destX": 52.05926,
+        "destY": 26.02963,
+        "deltaX": 1.8387000000000029,
+        "deltaY": 0.9193999999999996,
+        "velocity": 0.04325,
+        "angle": 0.4636693632646376,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 48.2248,
+            "y": 24.1124,
+            "velocity": 0.05619,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "17": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 595,
+      "state": {
+        "x": 49.5525,
+        "y": 24.7763,
+        "destX": 52.05926,
+        "destY": 26.02963,
+        "deltaX": 1.3277,
+        "deltaY": 0.6638999999999982,
+        "velocity": 0.03268,
+        "angle": 0.46367773583476685,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 49.5525,
+            "y": 24.7763,
+            "velocity": 0.04325,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "18": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 680,
+      "state": {
+        "x": 50.484,
+        "y": 25.242,
+        "destX": 52.05926,
+        "destY": 26.02963,
+        "deltaX": 0.9314999999999998,
+        "deltaY": 0.4657000000000018,
+        "velocity": 0.02419,
+        "angle": 0.4636046665866116,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 50.484,
+            "y": 25.242,
+            "velocity": 0.03268,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    },
+    "19": {
+      "step": {
+        "op": "frame",
+        "after": 85
+      },
+      "clock": 765,
+      "state": {
+        "x": 51.1154,
+        "y": 25.5577,
+        "destX": 52.05926,
+        "destY": 26.02963,
+        "deltaX": 0.6313999999999993,
+        "deltaY": 0.31569999999999965,
+        "velocity": 0.01746,
+        "angle": 0.4636476090008061,
+        "grabbed": false,
+        "dragged": false,
+        "released": true,
+        "manual": false
+      },
+      "events": [
+        {
+          "event": "Update",
+          "state": {
+            "x": 51.1154,
+            "y": 25.5577,
+            "velocity": 0.02419,
+            "grabbed": false,
+            "dragged": false,
+            "released": true
+          }
+        }
+      ]
+    }
+  }
+}

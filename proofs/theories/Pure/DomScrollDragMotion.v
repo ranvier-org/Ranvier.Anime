@@ -95,8 +95,10 @@ Qed.
 Definition edge_scroll_safe (min_b max_b pad_lo pad_hi thresh speed v : Z) : Z :=
   if Z.leb thresh 0 then 0
   else
-    let neg := Z.min 0 (Z.max (-thresh) (v - min_b + pad_lo)) * speed in
-    let pos := Z.max 0 (Z.min thresh (v - max_b - pad_hi)) * speed in
+    (* Whole pixels: floor(clamped_distance / thresh * speed * 10 + 1/2). *)
+    let pixels := fun distance => (20 * distance * speed + thresh) / (2 * thresh) in
+    let neg := pixels (Z.min 0 (Z.max (-thresh) (v - min_b + pad_lo))) in
+    let pos := pixels (Z.max 0 (Z.min thresh (v - max_b - pad_hi))) in
     if negb (Z.eqb neg 0) then neg else pos.
 
 (**md **`DragPhysics.edgeScroll` returns `0` safely whenever `threshold <= 0` (#28) and `releaseAxis` stays within ordered bounds.**
@@ -224,27 +226,31 @@ Record motion_slot := {
   ms_cancelled : list nat
 }.
 
-Definition slot_play (next_id : nat) (s : motion_slot) : motion_slot :=
-  if ms_closed s then
-    {| ms_closed := true; ms_running := None; ms_cancelled := next_id :: ms_cancelled s |}
-  else
-    let cancelled' :=
-      match ms_running s with
-      | Some prev => prev :: ms_cancelled s
-      | None => ms_cancelled s
-      end in
-    {| ms_closed := false; ms_running := Some next_id; ms_cancelled := cancelled' |}.
-
-Definition slot_close (s : motion_slot) : motion_slot :=
+Definition slot_stop (s : motion_slot) : motion_slot :=
   let cancelled' :=
     match ms_running s with
     | Some prev => prev :: ms_cancelled s
     | None => ms_cancelled s
     end in
-  {| ms_closed := true; ms_running := None; ms_cancelled := cancelled' |}.
+  {| ms_closed := ms_closed s; ms_running := None; ms_cancelled := cancelled' |}.
 
-(**md **`MotionSlot.Close` is terminal and cancels both the running animation and any subsequent `Play`.**
-Once `slot_close` runs, `ms_closed` remains `true`, `ms_running` stays `None`, and any later `slot_play next_id` cancels `next_id` immediately without retaining it. *)
+Definition slot_close (s : motion_slot) : motion_slot :=
+  {| ms_closed := true; ms_running := None; ms_cancelled := ms_cancelled (slot_stop s) |}.
+
+Definition slot_finish (request current next_id : nat) (s : motion_slot) : motion_slot :=
+  if andb (negb (ms_closed s)) (Nat.eqb request current) then
+    {| ms_closed := false; ms_running := Some next_id; ms_cancelled := ms_cancelled s |}
+  else
+    let owned := match ms_running s with Some id => Nat.eqb next_id id | None => false end in
+    if orb owned (existsb (Nat.eqb next_id) (ms_cancelled s)) then s
+    else {| ms_closed := ms_closed s; ms_running := ms_running s;
+            ms_cancelled := next_id :: ms_cancelled s |}.
+
+Definition slot_play (next_id : nat) (s : motion_slot) : motion_slot :=
+  if ms_closed s then s else slot_finish 0 0 next_id (slot_stop s).
+
+(**md **Closing a motion slot cancels its owner and skips subsequent factories.**
+A later play preserves the entire closed state, including its cancellation history. *)
 Theorem motion_slot_close_is_terminal :
   forall s next_id,
     let s1 := slot_close s in
@@ -253,11 +259,44 @@ Theorem motion_slot_close_is_terminal :
     ms_running s1 = None /\
     ms_closed s2 = true /\
     ms_running s2 = None /\
-    In next_id (ms_cancelled s2).
+    s2 = s1.
 Proof.
   intros s next_id.
   unfold slot_close, slot_play; simpl.
   repeat split; auto.
+Qed.
+
+(**md **Reentrant stops see an empty slot.**
+Detaching ownership before a cancellation callback makes a second stop idempotent. *)
+Theorem motion_slot_stop_is_idempotent : forall s, slot_stop (slot_stop s) = slot_stop s.
+Proof. intros [closed running cancelled]. destruct running; reflexivity. Qed.
+
+(**md **A superseded factory preserves the winner and cancels a fresh rejected handle exactly once.**
+When a factory returns after a close or a generation change, resolving its result twice preserves the
+same cancellation history. A handle already owned by the newer play stays live. *)
+Theorem motion_slot_superseded_factory :
+  forall s request current next_id,
+    ms_closed s = true \/ request <> current ->
+    let rejected := slot_finish request current next_id s in
+    ms_running rejected = ms_running s /\ ms_closed rejected = ms_closed s /\
+    slot_finish request current next_id rejected = rejected /\
+    (ms_running s <> Some next_id -> existsb (Nat.eqb next_id) (ms_cancelled s) = false ->
+     ms_cancelled rejected = next_id :: ms_cancelled s).
+Proof.
+  intros [closed running cancelled] request current next_id H.
+  simpl in H. unfold slot_finish. simpl.
+  assert (Hstale : negb closed && Nat.eqb request current = false).
+  { destruct H as [-> | Hne]; [reflexivity |].
+    apply Nat.eqb_neq in Hne. rewrite Hne, andb_false_r. reflexivity. }
+  rewrite Hstale. simpl.
+  destruct running as [id |]; simpl.
+  - destruct (Nat.eqb_spec next_id id) as [-> | Hne]; simpl.
+    + rewrite Hstale, Nat.eqb_refl. simpl. intuition congruence.
+    + assert (Hid : Nat.eqb next_id id = false) by (apply Nat.eqb_neq; exact Hne).
+      destruct (existsb (Nat.eqb next_id) cancelled) eqn:Hseen; simpl;
+        rewrite Hstale, Hid; simpl; [rewrite Hseen | rewrite Nat.eqb_refl]; simpl; intuition congruence.
+  - destruct (existsb (Nat.eqb next_id) cancelled) eqn:Hseen; simpl;
+      rewrite Hstale; simpl; [rewrite Hseen | rewrite Nat.eqb_refl]; simpl; intuition congruence.
 Qed.
 
 (** ** Batch A3 Refinement Proofs: Deferred Numeric Transform Sentinel & Single-Pass CSS Declaration Scanner *)
@@ -727,4 +766,59 @@ Proof.
       rewrite (Hempty l (or_introl eq_refl)).
       reflexivity.
     + apply IH. intros leaf Hin. apply Hempty. right; exact Hin.
+Qed.
+
+(** ** Reentrant Scope.Refresh *)
+
+Inductive scope_teardown_event :=
+  | RestoreResource (id : nat)
+  | RunCleanup (id : nat)
+  | DisposeOwner (id : nat).
+
+Definition scope_epoch_events (resources cleanups : list nat) (owner : nat) :=
+  map RestoreResource (rev resources) ++ map RunCleanup (rev cleanups) ++ [DisposeOwner owner].
+
+(** The state pairs the generation and live epoch with the reverse execution log.
+    Each step consumes a callback from the detached epoch. *)
+Fixpoint drain_scope_epoch {A : Type} (pending : list scope_teardown_event)
+    (state : (nat * A) * list scope_teardown_event) :=
+  match pending with
+  | [] => state
+  | e :: rest => drain_scope_epoch rest (fst state, e :: snd state)
+  end.
+
+Lemma drain_scope_epoch_log :
+  forall {A : Type} pending (live : nat * A) log,
+    drain_scope_epoch pending (live, log) = (live, rev pending ++ log).
+Proof.
+  intros A pending. induction pending as [|e rest IH]; intros live log; simpl.
+  - reflexivity.
+  - rewrite IH, <- app_assoc. reflexivity.
+Qed.
+
+Definition finish_scope_refresh {A : Type} (expected : nat) (rebuild : A -> A)
+    (state : (nat * A) * list scope_teardown_event) :=
+  let '((generation, epoch), log) := state in
+  if Nat.eqb expected generation then ((generation, rebuild epoch), log) else state.
+
+(**md **A nested refresh keeps its replacement owner and registrations while the outer refresh finishes the retiring epoch.**
+Reentry may occur at any split of the old teardown sequence. Every remaining old callback runs in order after the nested trace, and the superseded outer constructor cannot change the replacement. *)
+Theorem scope_refresh_detached_trace_preserves_replacement :
+  forall {A : Type} resources cleanups owner index nested expected current
+         (replacement : A) rebuild,
+    expected <> current ->
+    let events := scope_epoch_events resources cleanups owner in
+    let before := firstn index events in
+    let after := skipn index events in
+    finish_scope_refresh expected rebuild
+      (drain_scope_epoch after ((current, replacement), rev (before ++ nested))) =
+    ((current, replacement), rev (before ++ nested ++ after)) /\
+    before ++ after = events.
+Proof.
+  intros A resources cleanups owner index nested expected current replacement rebuild Hneq events before after.
+  split.
+  - rewrite drain_scope_epoch_log. unfold finish_scope_refresh.
+    apply Nat.eqb_neq in Hneq. rewrite Hneq.
+    rewrite !rev_app_distr, app_assoc. reflexivity.
+  - apply firstn_skipn.
 Qed.

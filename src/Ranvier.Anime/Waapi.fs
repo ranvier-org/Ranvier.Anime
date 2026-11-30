@@ -313,12 +313,12 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] WaapiAnimation
     let finishSubscriptions = ResizeArray<IDisposable>()
     let ownLookupRecords = ResizeArray<WaapiLookupRecord>()
     let inlineSnapshots = Array.init parsedTargets.Length (fun _ -> Dictionary<string, string>(StringComparer.Ordinal))
-    let completionWaiters = ResizeArray<WaapiAnimation -> unit>()
-    let cancelWaiters = ResizeArray<unit -> unit>()
+    let waiters = ResizeArray<struct ((unit -> unit) * (unit -> unit))>()
     let mutable controlAnimation : WebAnimation option = None
     let mutable totalDuration = 0.
     let mutable muteCallbacks = false
     let mutable completed = false
+    let mutable observableCompletion = false
     let mutable completedCount = 0
     let mutable paused = not options.Autoplay || options.Scroll.IsSome
     let mutable reversed = options.Reversed
@@ -334,19 +334,10 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] WaapiAnimation
             | _ -> ())
         finishSubscriptions.Add (op :> IDisposable)
 
-    let settleCompletion () =
-        if completionWaiters.Count > 0 then
-            let snapshot = completionWaiters.ToArray()
-            completionWaiters.Clear()
-            cancelWaiters.Clear()
-            for waiter in snapshot do waiter this
-
-    let settleCancelled () =
-        completionWaiters.Clear()
-        if cancelWaiters.Count > 0 then
-            let snapshot = cancelWaiters.ToArray()
-            cancelWaiters.Clear()
-            for waiter in snapshot do waiter()
+    let takeWaiters () =
+        let snapshot = waiters.ToArray()
+        waiters.Clear()
+        snapshot
 
     let iterations =
         match options.Loop with
@@ -547,8 +538,11 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] WaapiAnimation
             completed <- true
             paused <- true
             if not muteCallbacks && not cancelled then
-                options.OnComplete this
-                settleCompletion()
+                observableCompletion <- true
+                let finished = takeWaiters()
+                try options.OnComplete this
+                finally
+                    for struct (complete, _) in finished do complete()
 
     /// <summary>Executes an action for every underlying native WebAnimation.</summary>
     member this.ForEach(action: WebAnimation -> unit) =
@@ -657,10 +651,14 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] WaapiAnimation
     /// <summary>Seeks to the specified time in the engine's current time unit.</summary>
     member this.Seek(time: float, ?mute: bool) =
         let shouldMute = defaultArg mute false
-        if shouldMute then muteCallbacks <- true
-        if time < this.Duration then completed <- false
-        this.CurrentTime <- time
-        muteCallbacks <- false
+        let previousMute = muteCallbacks
+        muteCallbacks <- previousMute || shouldMute
+        try
+            if time < this.Duration then
+                completed <- false
+                observableCompletion <- false
+            this.CurrentTime <- time
+        finally muteCallbacks <- previousMute
         if paused then
             paused <- false
             this.Pause() |> ignore
@@ -670,6 +668,7 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] WaapiAnimation
     member this.Restart() =
         if not cancelled then
             completed <- false
+            observableCompletion <- false
             completedCount <- 0
             for record in ownLookupRecords do
                 if not (WaapiHelpers.ActiveLookups.Contains record) then
@@ -698,6 +697,7 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] WaapiAnimation
     member this.Cancel() =
         cancelled <- true
         muteCallbacks <- true
+        for struct (_, cancel) in takeWaiters() do cancel()
         for sub in finishSubscriptions do
             try sub.Dispose() with _ -> ()
         finishSubscriptions.Clear()
@@ -716,7 +716,6 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] WaapiAnimation
         match options.Scheduler with
         | Some sched -> sched.Frame(fun _ -> cleanNone()) |> ignore
         | None -> cleanNone()
-        if not completed then settleCancelled()
         this
 
     /// <summary>Cancels all WebAnimations and restores pre-animation inline styles on every target.</summary>
@@ -738,11 +737,9 @@ and [<Sealed; Diagnostics.DebuggerDisplay("{ToString(),nq}")>] WaapiAnimation
     /// <summary>Maps observable completion to the callback result.</summary>
     member this.ThenResult<'T>(callback: WaapiAnimation -> 'T) : Threading.Tasks.Task<'T> =
         CompletionTask.observe (fun () -> callback this) (fun complete cancel ->
-            if completed then complete()
+            if observableCompletion then complete()
             elif cancelled then cancel()
-            else
-                completionWaiters.Add(fun _ -> complete())
-                cancelWaiters.Add cancel)
+            else waiters.Add(struct (complete, cancel)))
 
     /// <summary>Awaits the task returned by the completion callback.</summary>
     member this.ThenAsync<'T>(callback: WaapiAnimation -> Threading.Tasks.Task<'T>) : Threading.Tasks.Task<'T> =

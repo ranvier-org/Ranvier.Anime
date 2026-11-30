@@ -48,6 +48,13 @@ module DragPhysics =
         elif value<low then low+(value-low)*factor
         else value
 
+    /// <summary>Recovers the raw pointer coordinate from a resisted axis position when grabbing. A zero resistance factor preserves the position.</summary>
+    let grabInverse low high factor value =
+        if factor=0. then value
+        elif value>high then high+(value-high)/factor
+        elif value<low then low+(value-low)/factor
+        else value
+
     /// <summary>Returns the x/y out-of-bounds bit mask, excluding disabled axes.</summary>
     let outOfBounds contained disabledX disabledY bounds x y =
         if not contained then 0

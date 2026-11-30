@@ -265,6 +265,25 @@ let private animeTests =
 
 let private followTests =
     testList "Follow" [
+        testCase "property restores its inline declaration when cancellation raises" <| fun _ ->
+            use scheduler = new ManualFrameScheduler()
+            let element = FakeElement "target"
+            element.Seed("opacity", "0.9", "important")
+            use host = AnimeHost.Install(servicesFor scheduler [ element ])
+            let failure = InvalidOperationException("pause failed")
+            let mutable failPause = false
+            let options = { linearOptions () with OnPause = fun _ -> if failPause then raise failure }
+            let follower = Follow.property element.Element "opacity" options
+            follower.To 0.4
+            follower.To 1.
+            failPause <- true
+            let observed =
+                try follower.Revert(); None
+                with error -> Some error
+            Expect.isTrue (observed |> Option.exists (fun error -> obj.ReferenceEquals(error, failure))) "the cancellation error propagates"
+            frames scheduler 5
+            Expect.equal (element.Inline "opacity", element.Priority "opacity") ("0.9", "important") "the original declaration survives later frames"
+
         testCase "property sets the first value at once, animates the next and restores on Revert" <| fun _ ->
             use scheduler = new ManualFrameScheduler()
             let element = FakeElement "target"

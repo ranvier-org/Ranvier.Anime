@@ -67,3 +67,11 @@ Example check_S10 :
     true None [20%Z; 80%Z; 40%Z]
     [Some 1; Some 2; None; Some 3] = exp_S10.
 Proof. vm_compute. reflexivity. Qed.
+
+Example check_S11 :
+  observe_drag_scroll 0%Z 100%Z 1%Z (-5)%Z 5%Z 20%Z 40%Z [] = exp_S11.
+Proof. vm_compute. reflexivity. Qed.
+
+Example check_S12 :
+  observe_round_and_color [0%Z] [1%Z] [1%Z] false 0%Z 0%Z (-1)%Z = exp_S12.
+Proof. vm_compute. reflexivity. Qed.

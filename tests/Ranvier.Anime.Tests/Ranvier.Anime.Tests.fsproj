@@ -89,10 +89,12 @@
     <Compile Include="../Portable/Surface.fs" Link="Portable/Surface.fs" />
     <Compile Include="ColorSpaceTests.fs" />
     <Compile Include="ProofLiftedBugTests.fs" />
+    <Compile Include="MotionSlotTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Ranvier.Anime/Ranvier.Anime.fsproj" />
+    <ProjectReference Include="../../src/Ranvier.View.Anime/Ranvier.View.Anime.fsproj" />
     <PackageReference Include="Expecto" Version="10.2.3" />
     <PackageReference Include="Ranvier.Css.Bindings$(RanvierPackageSuffix)" Version="$(RanvierCssBindingsVersion)" />
   </ItemGroup>
@@ -127,6 +129,7 @@
     <None Include="../reference/scroll-debug-reference.json" Link="reference/scroll-debug-reference.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/draggable-reference.json" Link="reference/draggable-reference.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/release-reference.json" Link="reference/release-reference.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../reference/release-pause-pointer.json" Link="reference/release-pause-pointer.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/transform-reference.json" Link="reference/transform-reference.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/inline-reference.json" Link="reference/inline-reference.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/timeline-playback-ease.json" Link="reference/timeline-playback-ease.json" CopyToOutputDirectory="PreserveNewest" />

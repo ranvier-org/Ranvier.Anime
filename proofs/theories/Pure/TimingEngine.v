@@ -25,7 +25,11 @@ Definition total_duration (cfg : timing_cfg) : Z :=
     tc_iters cfg * d + (tc_iters cfg - 1) * ld.
 
 Definition sample_bounded_time (cfg : timing_cfg) (raw_t : Z) : Z :=
-  clamp_z 0 (total_duration cfg) (raw_t - tc_delay cfg).
+  let lower := - tc_delay cfg in
+  let duration := total_duration cfg in
+  let elapsed := raw_t - tc_delay cfg in
+  if Z.gtb lower duration then (if Z.ltb elapsed lower then lower else duration)
+  else clamp_z lower duration elapsed.
 
 Definition sample_direction (reversed alternate : bool) (iter_idx : nat) : bool :=
   xorb reversed (andb alternate (Nat.odd iter_idx)).
@@ -39,22 +43,22 @@ Definition safe_zero_dur_toggle_time (dur : Z) (iter_idx : Z) (iter_prog_opt : o
   let prog := if reversed then scale - raw_prog else raw_prog in
   dur * iter_idx + (dur * prog) / Z.max 1 scale.
 
-(**md **Bounded playhead time stays within `[0, total_duration]`.**
-For any non-negative iteration count, iteration duration, and loop delay, `sample_bounded_time` maps any raw timestamp into `[0, total_duration cfg]`. *)
+(**md **The bounded playhead lies between the start of the delay and the end of playback.**
+A negative delay longer than the duration reverses the endpoints. The production sampler then selects one of the two endpoints. *)
 Theorem playback_sample_bounds :
   forall cfg raw_t,
     0 <= total_duration cfg /\
-    0 <= sample_bounded_time cfg raw_t <= total_duration cfg.
+    Z.min (- tc_delay cfg) (total_duration cfg) <= sample_bounded_time cfg raw_t <=
+      Z.max (- tc_delay cfg) (total_duration cfg).
 Proof.
   intros cfg raw_t.
-  unfold sample_bounded_time, clamp_z, total_duration.
-  destruct (Z.leb_spec (tc_iters cfg) 0) as [Hle | Hgt].
-  - lia.
-  - assert (Hd : 0 <= Z.max 0 (tc_iter_dur cfg)) by lia.
-    assert (Hld : 0 <= Z.max 0 (tc_loop_delay cfg)) by lia.
-    assert (Ht1 : 0 <= tc_iters cfg * Z.max 0 (tc_iter_dur cfg)) by nia.
-    assert (Ht2 : 0 <= (tc_iters cfg - 1) * Z.max 0 (tc_loop_delay cfg)) by nia.
-    lia.
+  split.
+  - unfold total_duration.
+    destruct (Z.leb_spec (tc_iters cfg) 0); [lia |].
+    apply Z.add_nonneg_nonneg; apply Z.mul_nonneg_nonneg; lia.
+  - unfold sample_bounded_time, clamp_z.
+    destruct (Z.gtb_spec (- tc_delay cfg) (total_duration cfg));
+      destruct (Z.ltb_spec (raw_t - tc_delay cfg) (- tc_delay cfg)); lia.
 Qed.
 
 (**md **Alternating direction XOR is an involution under base-direction toggle.**
@@ -134,8 +138,9 @@ Qed.
 
 Definition advance_clock_anchor (last_tick now frame_dur : Z) : Z :=
   let elapsed := now - last_tick in
-  if Z.ltb elapsed frame_dur then last_tick
-  else now - Z.modulo elapsed frame_dur.
+  if Z.leb frame_dur elapsed then now - Z.modulo elapsed frame_dur
+  else if Z.leb (4 * frame_dur) (4 * elapsed + Z.min frame_dur 16) then now
+  else last_tick.
 
 (**md **Engine clock phase advance keeps sub-frame remainder bounded in `[0, frame_dur)`.**
 When `now - last_tick >= frame_dur > 0`, `advance_clock_anchor` advances `last_tick` to `now - ((now - last_tick) mod frame_dur)`, bounding the residual phase within `[0, frame_dur)`. *)
@@ -147,11 +152,10 @@ Theorem engine_clock_phase_drift_bounded :
 Proof.
   intros last_tick now frame_dur Hfd Hel.
   unfold advance_clock_anchor.
-  destruct (Z.ltb_spec (now - last_tick) frame_dur) as [Hlt | Hge].
-  - lia.
-  - replace (now - (now - (now - last_tick) mod frame_dur))
+  destruct (Z.leb_spec frame_dur (now - last_tick)); [|lia].
+  replace (now - (now - (now - last_tick) mod frame_dur))
       with ((now - last_tick) mod frame_dur) by lia.
-    apply Z.mod_pos_bound. lia.
+  apply Z.mod_pos_bound. lia.
 Qed.
 
 Fixpoint insert_priority (p : Z) (id : nat) (q : list (Z * nat)) : list (Z * nat) :=
