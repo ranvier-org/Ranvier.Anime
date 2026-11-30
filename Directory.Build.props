@@ -39,11 +39,11 @@
         <RanvierDomVersion Condition="'$(RanvierDomVersion)' == ''">0.1.2</RanvierDomVersion>
         <RanvierCssVersion Condition="'$(RanvierCssVersion)' == ''">0.4.0</RanvierCssVersion>
         <RanvierCssBindingsVersion Condition="'$(RanvierCssBindingsVersion)' == ''">0.2.2</RanvierCssBindingsVersion>
-        <RanvierCssDomVersion Condition="'$(RanvierCssDomVersion)' == ''">0.3.0</RanvierCssDomVersion>
-        <RanvierViewVersion Condition="'$(RanvierViewVersion)' == ''">0.8.0</RanvierViewVersion>
-        <RanvierViewWebCoreVersion Condition="'$(RanvierViewWebCoreVersion)' == ''">0.4.0</RanvierViewWebCoreVersion>
-        <RanvierViewWebCoreSdlVersion Condition="'$(RanvierViewWebCoreSdlVersion)' == ''">0.2.7</RanvierViewWebCoreSdlVersion>
-        <RanvierWebCoreNativeVersion Condition="'$(RanvierWebCoreNativeVersion)' == ''">0.1.3</RanvierWebCoreNativeVersion>
+        <RanvierCssDomVersion Condition="'$(RanvierCssDomVersion)' == ''">0.3.1</RanvierCssDomVersion>
+        <RanvierViewVersion Condition="'$(RanvierViewVersion)' == ''">0.9.0</RanvierViewVersion>
+        <RanvierViewWebCoreVersion Condition="'$(RanvierViewWebCoreVersion)' == ''">0.4.1</RanvierViewWebCoreVersion>
+        <RanvierViewWebCoreSdlVersion Condition="'$(RanvierViewWebCoreSdlVersion)' == ''">0.2.8</RanvierViewWebCoreSdlVersion>
+        <RanvierWebCoreNativeVersion Condition="'$(RanvierWebCoreNativeVersion)' == ''">0.1.5</RanvierWebCoreNativeVersion>
     </PropertyGroup>
 
     <!-- A solution build passes its configuration to the sibling-checkout projects outside the solution, which would
