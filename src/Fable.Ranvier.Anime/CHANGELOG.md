@@ -1,5 +1,5 @@
 ---
-last_commit_released: 8dadb22b73a065c314bcf38c4cabc498e382e946
+last_commit_released: 066ad1951f73b393e0ee8495bf250266620b6ee9
 updaters:
   - regex:
       file: Fable.Ranvier.Anime.fsproj
@@ -9,6 +9,18 @@ updaters:
 # Changelog
 
 This changelog is generated from conventional commits by [EasyBuild.ShipIt](https://github.com/easybuild-org/EasyBuild.ShipIt).
+
+## 0.3.0 - 2026-11-30
+
+### 🐞 Bug Fixes
+
+* *(anime)* Isolate reentrant Scope.Refresh, guard MotionSlot adoption, fix Reactive.track disposal, and tighten WAAPI/Spring/differential edge cases (#61) ([bb0c149](https://github.com/ranvier-org/Ranvier.Anime/commit/bb0c149d004e3e1c873a6b0695eb3afcb0d6d2ff))
+
+### ⚡ Performance Improvements
+
+* *(anime)* Struct frame lease, linear composition teardown, indexed FLIP, and O(1) Replace keyframe tail (#62) ([f0b6b19](https://github.com/ranvier-org/Ranvier.Anime/commit/f0b6b19a79fad32e02c28a6ce65112f9e1745fa7))
+
+<strong><small>[View changes on Github](https://github.com/ranvier-org/Ranvier.Anime/compare/8dadb22b73a065c314bcf38c4cabc498e382e946..066ad1951f73b393e0ee8495bf250266620b6ee9)</small></strong>
 
 ## 0.2.0 - 2026-11-23
 
