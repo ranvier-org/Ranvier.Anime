@@ -1,5 +1,5 @@
 ---
-last_commit_released: 066ad1951f73b393e0ee8495bf250266620b6ee9
+last_commit_released: ce2ad4e7a314af80882ca85b1667e27161cd5dde
 updaters:
   - regex:
       file: Fable.Ranvier.Anime.fsproj
@@ -9,6 +9,14 @@ updaters:
 # Changelog
 
 This changelog is generated from conventional commits by [EasyBuild.ShipIt](https://github.com/easybuild-org/EasyBuild.ShipIt).
+
+## 0.4.0 - 2026-12-02
+
+### 🚀 Features
+
+* *(fable)* Migrate bindings and browser consumers to anime.js 5 (#66) ([ce2ad4e](https://github.com/ranvier-org/Ranvier.Anime/commit/ce2ad4e7a314af80882ca85b1667e27161cd5dde))
+
+<strong><small>[View changes on Github](https://github.com/ranvier-org/Ranvier.Anime/compare/066ad1951f73b393e0ee8495bf250266620b6ee9..ce2ad4e7a314af80882ca85b1667e27161cd5dde)</small></strong>
 
 ## 0.3.0 - 2026-11-30
 
