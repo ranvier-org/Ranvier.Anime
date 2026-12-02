@@ -5,7 +5,7 @@ Animation for [Ranvier](https://github.com/ranvier-org/Ranvier).
 | Package | Holds |
 | --- | --- |
 | `Ranvier.Anime` | A .NET port of [anime.js](https://animejs.com) 4.5.0 for Ranvier hosts, reflection-free and NativeAOT-compatible. |
-| `Fable.Ranvier.Anime` | The same API in the browser over the anime.js npm package, plus the typed anime.js bindings in namespace `Fable.Ranvier.Anime`. |
+| `Fable.Ranvier.Anime` | The portable API in the browser over anime.js 5.0.0, plus typed JavaScript bindings in namespace `Fable.Ranvier.Anime`. |
 
 Both packages share one portable surface in namespace `Ranvier.Anime`: code written against it compiles unchanged for
 either engine. [`tests/Portable/Surface.fs`](tests/Portable/Surface.fs) is that surface as a compiled contract, and

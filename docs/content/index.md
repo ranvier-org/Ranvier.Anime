@@ -8,7 +8,7 @@ Animation for [Ranvier](https://ranvier-org.github.io/Ranvier/).
 
 | Package | Namespace | Holds | Depends on |
 | --- | --- | --- | --- |
-| `Fable.Ranvier.Anime` | `Fable.Ranvier.Anime` | typed anime.js 4.5.0 bindings, `Reactive` (owners and signals) and `Testing` (a manual clock) | `Ranvier`, `Ranvier.Css` |
+| `Fable.Ranvier.Anime` | `Fable.Ranvier.Anime` | typed anime.js 5.0.0 bindings, `Reactive` (owners and signals) and `Testing` (a manual clock) | `Ranvier`, `Ranvier.Css` |
 
 ```fsharp
 open Fable.Core

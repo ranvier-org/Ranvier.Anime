@@ -29,5 +29,8 @@ let spring (el: Element) =
 let bounds () =
     DraggableParams (container = DragContainer.bounds (0., 100., 50., 0.), snap = Snap.points (0., 10.))
 
+let rangePosition () =
+    At.stagger (Value.stagger (Value.fromTo (200, 800), start = 100))
+
 let gridFrom (el: Element) =
     Anime.animate (el, Anim (delay = Value.stagger (10, grid = Grid.size (3, 3), from = StaggerFrom.at (0.5, 0.5))))

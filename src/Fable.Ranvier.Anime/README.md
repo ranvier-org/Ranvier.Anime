@@ -1,10 +1,10 @@
 # Fable.Ranvier.Anime
 
-Typed [anime.js](https://animejs.com) 4.5 bindings for Fable, with Ranvier integration. Install the
+Typed [anime.js](https://animejs.com) 5.0 bindings for Fable, with Ranvier integration. Install the
 JavaScript package beside it:
 
 ```shell
-npm install animejs@4.5.0
+npm install animejs@5.0.0
 ```
 
 Parameters are constructors with named optional arguments. Each emits an object literal holding only
@@ -26,10 +26,21 @@ let card (el: Fable.Core.TS.Dom.Element) =
 - `scrub` seeks a tickable to a signal's progress; `drive` animates an animatable property to a signal's value.
 - `policy` is a signal of the reduced-motion preference.
 
-`Fable.Ranvier.Anime.Testing` steps anime's engine by hand: mock `Date` before `animejs` is imported, call
+`Fable.Ranvier.Anime.Testing` steps anime's engine by hand: control `performance.now` before `animejs` is imported, call
 `Testing.manual ()`, then advance the mocked time and call `Testing.step ()`.
 
 The assembly also compiles on .NET, so portable code can reference it; the bindings run only under Fable.
+
+## Migrating from anime.js 4
+
+Use `stretch(duration)` to change an animation or spring duration. For a custom frame loop,
+pass its `requestAnimationFrame` timestamp to `Engine.update timestamp`. `Anime.completion`
+now resolves with the handle. Use `Anime.thenResult` or `Anime.thenAsync` to return another value.
+
+`Utils.seededRandom` returns a typed generator. Use its `Invoke` method for a numeric draw or
+pass it to `Utils.randomPick`. Set `muted` at construction to suppress writes and callbacks.
+The browser's `Utils.parseColor` follows anime.js, including its opaque-black fallback for named
+colours and unsupported strings. Native CSS interpolation supports a broader set of inputs.
 
 ## Typed CSS custom properties
 

@@ -1,4 +1,4 @@
-// anime evaluates `isBrowser` and captures `Date.now` when it is first imported, so the DOM globals, the stubs jsdom
+// anime evaluates `isBrowser` and captures `performance.now` when it is first imported, so the DOM globals, the stubs jsdom
 // lacks and the mocked clock are in place before animejs and the compiled checks are imported.
 import test, { mock } from "node:test";
 import { JSDOM } from "jsdom";
@@ -44,6 +44,7 @@ dom.window.Element.prototype.getBoundingClientRect = function () {
   return placed ? { ...placed, x: placed.left, y: placed.top, right: placed.left + placed.width, bottom: placed.top + placed.height } : boxOf.call(this);
 };
 mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+mock.method(performance, "now", () => Date.now() - 1000);
 
 // The checks read the layout calls, the latest draggable and its position writes, and the latest scroll observer.
 const anime = await import("animejs");

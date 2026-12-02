@@ -5,7 +5,7 @@ import { rolldown } from 'rolldown';
 import { chromium } from 'playwright';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const bundle = await rolldown({ input: path.join(here, 'generated/CssChecks.js'), logLevel: 'silent' });
+const bundle = await rolldown({ input: path.join(here, 'browser-checks.mjs'), logLevel: 'silent' });
 const { output: [chunk] } = await bundle.generate({ format: 'iife', name: 'CssBridge', exports: 'named' });
 await bundle.close();
 let executablePath = process.env.CSS_CHROMIUM_EXECUTABLE;
@@ -42,5 +42,9 @@ try {
     }
   }
   await page.evaluate(() => globalThis.CssBridge.browserExpressions());
-  console.log('Chromium: typed custom properties drive CSS expression widths and pseudo-elements at start, midpoint and completion.');
+  await page.evaluate(() => Promise.race([
+    globalThis.CssBridge.waapiCompletion(),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('WAAPI completion timed out')), 10000)),
+  ]));
+  console.log('Chromium: typed CSS expressions and WAAPI completion passed.');
 } finally { await browser.close(); }

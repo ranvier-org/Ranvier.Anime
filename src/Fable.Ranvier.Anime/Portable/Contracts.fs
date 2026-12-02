@@ -22,11 +22,16 @@ type IRevertible =
     [<Emit("$0.revert()")>]
     abstract Revert: unit -> unit
 
+/// <summary>An anime.js object whose completion produces an instance or callback result.</summary>
+[<AllowNullLiteral>]
+type ICompletionSource = interface end
+
 /// <summary>The playback controls shared by timers, timelines and animations.</summary>
 /// <remarks>Under Fable this is the anime tickable itself.</remarks>
 [<AllowNullLiteral>]
 type ITickable =
     inherit IRevertible
+    inherit ICompletionSource
 
     /// <summary>Whether playback reached its end.</summary>
     [<Emit("$0.completed")>]
@@ -48,9 +53,8 @@ type ITickable =
     [<Emit("$0.complete()")>]
     abstract Complete: unit -> unit
 
-    /// <summary>Runs the callback once playback completes, at once when it already has; a cancel drops it.</summary>
-    /// <remarks>The callback is chained onto the tickable's <c>onComplete</c>, after the one it had.</remarks>
-    [<Emit("((t, f) => { if (t.completed) f(); else { let done = false; const p = t.onComplete, c = s => { if (t.onComplete === c) t.onComplete = p; if (p) p(s); if (!done) { done = true; f(); } }; t.onComplete = c; } })($0, $1)")>]
+    /// <summary>Runs the callback once on completion, immediately for an already completed handle. Muted handles skip registration.</summary>
+    [<Emit("((t, f) => { if (!t.muted) { if (t.completed) f(); else t.then(() => { f(); }); } })($0, $1)")>]
     abstract WhenCompleted: (unit -> unit) -> unit
 
 /// <summary>A position on a timeline: absolute milliseconds, or an anime.js label or relative position expression.</summary>
@@ -90,6 +94,7 @@ module internal Js =
         (delay: float option)
         (ease: (float -> float) option)
         (modifier: (float -> float) option)
+        (muted: bool option)
         : obj =
         let entry = fresh ()
 
@@ -115,6 +120,10 @@ module internal Js =
         | Some value -> put entry "modifier" (box value)
         | None -> ()
 
+        match muted with
+        | Some value -> put entry "muted" (box value)
+        | None -> ()
+
         pair name entry
 
 /// <summary>One animated property: its name and its tween, one entry of the anime.js parameter object.</summary>
@@ -122,15 +131,35 @@ module internal Js =
 type PropertySpec private () =
     /// <summary>A numeric property animated to <c>toValue</c>, from <c>fromValue</c> or the current value.</summary>
     static member Scalar
-        (name: string, toValue: float, ?fromValue: float, ?duration: float, ?delay: float, ?ease: float -> float, ?modifier: float -> float)
-        : PropertySpec =
-        unbox (Js.spec name (box toValue) (fromValue |> Option.map box) duration delay ease modifier)
+        (
+            name: string,
+            toValue: float,
+            ?fromValue: float,
+            ?duration: float,
+            ?delay: float,
+            ?ease: float -> float,
+            ?modifier: float -> float,
+            ?muted: bool
+        ) : PropertySpec =
+        unbox (Js.spec name (box toValue) (fromValue |> Option.map box) duration delay ease modifier muted)
+
+    /// <summary>Resolves a scalar destination once per target when the property track is constructed.</summary>
+    static member ScalarPerTarget(name: string, next: unit -> float) : PropertySpec =
+        unbox (Js.spec name (box next) None None None None None None)
 
     /// <summary>A text property (a CSS value, a unit value or a colour) animated to <c>toValue</c>.</summary>
     static member Text
-        (name: string, toValue: string, ?fromValue: string, ?duration: float, ?delay: float, ?ease: float -> float, ?modifier: float -> float)
-        : PropertySpec =
-        unbox (Js.spec name (box toValue) (fromValue |> Option.map box) duration delay ease modifier)
+        (
+            name: string,
+            toValue: string,
+            ?fromValue: string,
+            ?duration: float,
+            ?delay: float,
+            ?ease: float -> float,
+            ?modifier: float -> float,
+            ?muted: bool
+        ) : PropertySpec =
+        unbox (Js.spec name (box toValue) (fromValue |> Option.map box) duration delay ease modifier muted)
 
 /// <summary>The default curves and captured layout properties, matching the native ones.</summary>
 module internal BrowserEase =
@@ -188,6 +217,12 @@ type ComposedAnimationOptions =
             Unit = None
             Extra = null
         }
+
+    /// <summary>Sets persistent muting before the animation starts.</summary>
+    member this.WithMuted(value: bool) =
+        let extra = Js.merge (Js.fresh ()) this.Extra
+        Js.put extra "muted" (box value)
+        { this with Extra = extra }
 
 /// <summary>The element a layout timing function is evaluated for, its index and the number of targets.</summary>
 type LayoutContext =

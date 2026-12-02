@@ -1,6 +1,6 @@
 # Ranvier.View.Anime
 
-Motion parts for `Ranvier.View` templates, over two engines: [anime.js](https://animejs.com) 4.5.0 through
+Motion parts for `Ranvier.View` templates, over two engines: [anime.js](https://animejs.com) 5.0.0 through
 `Fable.Ranvier.Anime` in the browser, and the native F# port `Ranvier.Anime` on .NET hosts such as WebCore. Both
 packages expose the same portable API in the namespace `Ranvier.Anime`, and the parts are one source written against
 it: a template, its parameter records and its play functions compile unchanged for either engine. See
@@ -20,7 +20,7 @@ for the runtime hooks.
 Install the JavaScript package beside it:
 
 ```shell
-npm install animejs@4.5.0
+npm install animejs@5.0.0
 ```
 
 ## Opening the parts
