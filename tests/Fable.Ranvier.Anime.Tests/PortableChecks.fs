@@ -24,7 +24,7 @@ let private resolved () : JS.Promise<unit> = jsNative
 [<Emit("$0[$1]")>]
 let private field (target: obj) (name: string) : obj = jsNative
 
-/// <summary>Advances the mocked <c>Date</c> by the given milliseconds.</summary>
+/// <summary>Advances the controlled performance clock by the given milliseconds.</summary>
 type Clock = float -> unit
 
 let private equal expected actual =
@@ -153,6 +153,64 @@ let private timelineAdds (_: Clock) =
     equal "5px" (styleOf el "height")
     timeline.Revert () |> ignore
     equal "" (styleOf el "width")
+
+let delayedReplacement (clock: Clock) =
+    let el = element ()
+
+    let animate width delay =
+        Anime.animate (box el) [| PropertySpec.Text ("width", width, fromValue = "0px", delay = delay) |] linear
+
+    let delayed = animate "200px" 200.
+    let immediate = animate "300px" 0.
+    advance clock 0.
+    advance clock 1100.
+    advance clock 300.
+    let width = styleOf el "width"
+    immediate.Cancel ()
+    delayed.Cancel ()
+    width
+
+let reclaimReplacement restart (clock: Clock) =
+    let el = element ()
+
+    let animate width =
+        Anime.animate (box el) [| PropertySpec.Text ("width", width, fromValue = "0px") |] { linear with Autoplay = false }
+
+    let first = animate "100px"
+    let second = animate "200px"
+
+    if restart then
+        first.Restart () |> ignore
+    else
+        first.Play () |> ignore
+
+    advance clock 0.
+    advance clock 1100.
+    let width = styleOf el "width"
+    second.Cancel ()
+    first.Cancel ()
+    width
+
+let overlapSeek () =
+    let el = element ()
+
+    let size name value start =
+        PropertySpec.Text (name, value, fromValue = start)
+
+    let timeline = Anime.timeline ()
+
+    timeline
+        .Pause()
+        .Add([| box el |], [| size "width" "100px" "0px"; size "height" "100px" "0px" |], options = linear, position = TimelinePosition.At 0.)
+        .Add([| box el |], [| size "width" "300px" "200px" |], options = linear, position = TimelinePosition.At 500.)
+        .Seek(750.)
+    |> ignore
+
+    let later = styleOf el "width"
+    timeline.Seek (250.) |> ignore
+    let earlier = styleOf el "width", styleOf el "height"
+    timeline.Cancel ()
+    later, earlier
 
 let private followProperty (clock: Clock) =
     let el = element ()

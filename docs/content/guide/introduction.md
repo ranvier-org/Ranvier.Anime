@@ -7,10 +7,10 @@ order: 1
 
 ```bash frame="terminal"
 dotnet add package Fable.Ranvier.Anime
-npm install animejs@4.5.0
+npm install animejs@5.0.0
 ```
 
-`Fable.Ranvier.Anime` holds typed [anime.js](https://animejs.com) 4.5.0 bindings for Fable, with owners and
+`Fable.Ranvier.Anime` holds typed [anime.js](https://animejs.com) 5.0.0 bindings for Fable, with owners and
 signals from the [Ranvier core](https://ranvier-org.github.io/Ranvier/). It supports .NET 8, .NET 10 and Fable;
 the bindings run under Fable, and .NET builds reference them from portable code. It is a pre-1.0 release; the API
 can change before 1.0.

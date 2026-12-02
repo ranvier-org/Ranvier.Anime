@@ -1,7 +1,7 @@
 ---
 title: Animation
 order: 1
-description: "Typed anime.js 4.5.0 bindings for Fable: parameters, values, eases, staggers and timelines."
+description: "Typed anime.js 5.0.0 bindings for Fable: parameters, values, eases, staggers and timelines."
 ---
 
 :::info Alpha
@@ -9,11 +9,11 @@ The API may change before 1.0.
 See [installation and the dependency feed](../guide/introduction.md#installation).
 :::
 
-`Fable.Ranvier.Anime` is typed F# over [anime.js](https://animejs.com) 4.5.0, with ownership and
+`Fable.Ranvier.Anime` is typed F# over [anime.js](https://animejs.com) 5.0.0, with ownership and
 signals from the Ranvier core. The namespace is `Fable.Ranvier.Anime`. Install the JavaScript engine:
 
 ```shell
-npm install animejs@4.5.0
+npm install animejs@5.0.0
 ```
 
 [Owning and driving animations](reactive.md) covers `Reactive`, and
@@ -198,6 +198,18 @@ let travel (dot: TS.Dom.Element) (edge: TS.Dom.Element) =
 `AnimatableParams (x = 400)` is the duration of the `x` property alone; `AnimatableProp (unit = "px",
 duration = 400, ease = Ease.outQuad)` gives a property its own unit and ease. anime appends a unit only
 from a property's own entry.
+
+## Browser playback and completion
+
+For a custom browser frame loop, set `Engine.settings.useDefaultMainLoop <- false` and call
+`Engine.update timestamp` with the timestamp supplied by `requestAnimationFrame`. Use
+`Anime.thenResult` to project the completed handle to a value and `Anime.thenAsync` when
+the callback itself returns a promise. Browser code can call `Utils.parseColor` to read
+the same RGBA channels that anime.js uses.
+
+Set `muted = true` on the animation, timer, timeline or tween when constructing it. The
+JavaScript runtime chooses callbacks and tween writers during construction. Assigning the
+flag later does not reconfigure those existing writers.
 
 ## On .NET
 

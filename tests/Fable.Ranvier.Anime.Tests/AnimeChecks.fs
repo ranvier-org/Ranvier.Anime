@@ -18,7 +18,7 @@ let private resolved () : JS.Promise<unit> = jsNative
 [<Emit("new Promise(resolve => setTimeout(resolve, 0))")>]
 let private nextTask () : JS.Promise<unit> = jsNative
 
-/// <summary>Advances the mocked <c>Date</c> by the given milliseconds.</summary>
+/// <summary>Advances the controlled performance clock by the given milliseconds.</summary>
 type Clock = float -> unit
 
 let private equal expected actual =
@@ -183,7 +183,8 @@ let private completion (clock: Clock) =
 
         Async.StartImmediate (
             async {
-                do! Async.AwaitPromise (Anime.completion animation)
+                let! finished = Async.AwaitPromise (Anime.completion animation)
+                equal true (obj.ReferenceEquals (animation, finished))
                 settled <- true
             }
         )

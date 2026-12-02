@@ -75,6 +75,7 @@ type Anim
         ?frameRate: float,
         ?priority: int,
         ?persist: bool,
+        ?muted: bool,
         ?keyframes: Keyframes,
         ?modifier: float -> float,
         ?onBegin: JSAnimation -> unit,
@@ -116,6 +117,7 @@ type TimerParams
         ?frameRate: float,
         ?playbackRate: float,
         ?priority: int,
+        ?muted: bool,
         ?onBegin: Timer -> unit,
         ?onBeforeUpdate: Timer -> unit,
         ?onUpdate: Timer -> unit,
@@ -143,6 +145,7 @@ type TimelineParams
         ?priority: int,
         ?playbackEase: Ease,
         ?composition: bool,
+        ?muted: bool,
         ?onBegin: Timeline -> unit,
         ?onBeforeUpdate: Timeline -> unit,
         ?onUpdate: Timeline -> unit,
@@ -450,10 +453,73 @@ type ScopeParams
     [<ParamObject; Emit("$0")>]
     (?root: Targets, ?defaults: Anim, ?mediaQueries: Pairs<string>) = class end
 
+/// <summary>A random value's bounds, precision, seed and target sharing policy.</summary>
+type RandomOptions [<ParamObject; Emit("$0")>] (?min: float, ?max: float, ?decimals: int, ?seed: float, ?perTarget: bool) = class end
+
+/// <summary>A seeded random function. Numeric arguments draw a number, and options can request a per-target value.</summary>
+[<AllowNullLiteral>]
+type RandomGenerator =
+    [<Emit("$0($1...)")>]
+    abstract Invoke: ?min: float * ?max: float * ?decimals: int -> float
+
+    [<Emit("$0($1)")>]
+    abstract next: options: RandomOptions -> Value
+
+/// <summary>A string name or numeric identifier for a timeline marker.</summary>
+[<Erase>]
+type MarkerId =
+    static member inline op_Implicit(id: string) : MarkerId =
+        Erased.cast id
+
+    static member inline op_Implicit(id: float) : MarkerId =
+        Erased.cast id
+
+    static member inline op_Implicit(id: int) : MarkerId =
+        Erased.cast id
+
+/// <summary>A timeline callback with an optional marker name and mute flag.</summary>
+type TimelineCall [<ParamObject; Emit("$0")>] (callback: Timeline -> unit, ?id: MarkerId, ?muted: bool) = class end
+
+/// <summary>The animation or animations to synchronize with a timeline.</summary>
+[<Erase>]
+type SyncTarget =
+    static member inline op_Implicit(target: ITickable) : SyncTarget =
+        Erased.cast target
+
+    static member inline op_Implicit(targets: ITickable array) : SyncTarget =
+        Erased.cast targets
+
+    static member inline op_Implicit(target: WAAPIAnimation) : SyncTarget =
+        Erased.cast target
+
+    static member inline op_Implicit(targets: WAAPIAnimation array) : SyncTarget =
+        Erased.cast targets
+
+    static member inline op_Implicit(target: TS.Dom.Animation) : SyncTarget =
+        Erased.cast target
+
+    static member inline op_Implicit(targets: TS.Dom.Animation array) : SyncTarget =
+        Erased.cast targets
+
+    static member inline op_Implicit(targets: SyncTarget array) : SyncTarget =
+        Erased.cast targets
+
+/// <summary>A synchronized target with an optional marker name and mute flag.</summary>
+type TimelineSync [<ParamObject; Emit("$0")>] (target: SyncTarget, ?id: MarkerId, ?muted: bool) = class end
+
 /// <summary>The members of timelines and layouts that take parameters.</summary>
 [<AutoOpen>]
 module TickableParams =
     type Timeline with
+
+        [<Emit("$0.call($1, $2)")>]
+        member _.call(parameters: TimelineCall, ?position: At) : Timeline = jsNative
+
+        [<Emit("$0.sync($1, $2)")>]
+        member _.sync(parameters: TimelineSync, ?position: At) : Timeline = jsNative
+
+        [<Emit("$0.sync($1, $2)")>]
+        member _.sync(target: SyncTarget, ?position: At) : Timeline = jsNative
 
         /// <summary>Adds an animation of <c>targets</c> at <c>position</c>, the end of the timeline by default.</summary>
         [<Emit("$0.add($1, $2, $3)")>]

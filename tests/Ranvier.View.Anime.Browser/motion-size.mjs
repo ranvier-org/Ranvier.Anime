@@ -10,6 +10,7 @@
 //   createObj.
 // Exits 1 on a breach. Writes artifacts/browser/motion-bundle.json.
 import { rolldown } from "rolldown";
+import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
@@ -44,6 +45,9 @@ for (const [part, twin, budgetGzip] of [["presence", "presenceTwin", 900], ["fli
 const classes = ["AutoLayout", "Draggable", "ScrollObserver", "TextSplitter", "WAAPIAnimation", "Timeline"];
 // rolldown declares a bundled class as `class Name` or `var Name = class`.
 const declared = code => classes.filter(name => new RegExp(`\\b(class ${name}|${name} = class)\\b`).test(code));
+// Confirm the bundler includes the installed runtime and the detector recognizes every monitored class.
+const allClasses = declared(await bundle("all-features", `export { ${classes.join(", ")} } from "animejs";\n`, false));
+assert.deepEqual(allClasses, classes, "the isolation check must recognize every anime feature class");
 // Each part with the anime functions it calls; the classes those functions bring are the part's own.
 const parts = {
   on: ["animate"], appear: ["animate"], enter: ["animate"], exit: ["animate"], presence: ["animate"],

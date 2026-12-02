@@ -10,6 +10,42 @@ open Ranvier.Anime.Dom
 
 let dom (node: Node) (element: Element) (html: HTMLElement) : unit = ignore (node, element, html)
 
+let randomOptions seed = { RandomOptions.Default with Min = 10.; Max = 100.; Decimals = 2; Seed = Some seed }
+
+let randomDraws seed =
+    let options = randomOptions seed
+    let generator: SeededRandom = Utils.seededRandom seed
+    let next: unit -> float = generator.PerTarget options
+    let first = generator.Next options
+    let second = next ()
+    let picked: string = generator.Pick [| "red"; "blue"; "green" |]
+    let fourth = next ()
+    first, second, picked, fourth, Utils.randomWith options
+
+let randomTrack seed = PropertySpec.ScalarPerTarget("x", Utils.randomPerTarget (randomOptions seed))
+
+let randomAnimation seed (targets: obj array) =
+    Anime.animateTargets targets [| randomTrack seed |] { ComposedAnimationOptions.Default with Duration = 100.; Autoplay = false }
+
+let color (value: string) : float array = Utils.parseColor value
+
+let timerCompletion (timer: Timer) : CompletionResult<Timer> = Completion.instance timer
+
+let animationResult (animation: ComposedAnimation) : CompletionResult<float> =
+    Completion.thenResult animation (fun (finished: ComposedAnimation) -> finished.Duration)
+
+let timelineResult (timeline: ComposedTimeline) (next: ComposedTimeline -> CompletionResult<string>) : CompletionResult<string> =
+    Completion.thenAsync timeline next
+
+let waapiResult (animation: WaapiAnimation) (next: WaapiAnimation -> bool) : CompletionResult<bool> =
+    Completion.thenResult animation next
+
+let waapiInstance (animation: WaapiAnimation) : CompletionResult<WaapiAnimation> =
+    Completion.instance animation
+
+let waapiAsync (animation: WaapiAnimation) (next: WaapiAnimation -> CompletionResult<string>) : CompletionResult<string> =
+    Completion.thenAsync animation next
+
 let contracts (revertible: IRevertible) (tickable: ITickable) : unit =
     let inherited: IRevertible = tickable
     let completed: bool = tickable.Completed
@@ -42,6 +78,27 @@ let animationOptions () : ComposedAnimationOptions =
         Autoplay = false }
 
 let positions () : TimelinePosition array = [| TimelinePosition.At 120.; TimelinePosition.Expression "+=40" |]
+
+let stretchedSpring () : float =
+    let spring = Spring(bounce = 0.4, duration = 500.)
+    let stretched: Spring = spring.Stretch(spring.MinSettlingDuration + 350.)
+    let options = { ComposedAnimationOptions.Default with Ease = stretched.Ease; Duration = stretched.SettlingDuration }
+    options.Ease 0.5
+
+let persistentMute (target: obj) : unit =
+    let timer: Timer = Anime.timerWithMute 100. true
+    let timeline: ComposedTimeline = Anime.timelineWithMute true
+    let options = ComposedAnimationOptions.Default.WithMuted(true)
+    let specs = [| PropertySpec.Scalar("x", 20., muted = true); PropertySpec.Text("color", "#fff", muted = false) |]
+    let animation = Anime.animate target specs options
+    timer.Muted <- false
+    timeline.Muted <- false
+    animation.Muted <- false
+    ignore (timer.Muted, timeline.Muted, animation.Muted)
+
+let revertTimer (timer: Timer) seek : unit = timer.Revert(seekToStart = seek)
+let revertAnimation (animation: ComposedAnimation) seek : ComposedAnimation = animation.Revert(seekToStart = seek)
+let revertTimeline (timeline: ComposedTimeline) seek : ComposedTimeline = timeline.Revert(seekToStart = seek)
 
 let animation (target: obj) (targets: obj array) : ComposedAnimation =
     let animation: ComposedAnimation = Anime.animate target (specs ()) (animationOptions ())

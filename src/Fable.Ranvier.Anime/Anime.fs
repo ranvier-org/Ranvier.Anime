@@ -5,6 +5,17 @@ open Fable.Core
 /// <summary>The constructors of anime's objects, each imported from <c>animejs</c> on its own.</summary>
 [<Erase>]
 type Anime =
+    /// <summary>The version exported by the installed anime.js package.</summary>
+    [<Import("version", "animejs")>]
+    static member version: string = jsNative
+
+    /// <summary>Creates a spring whose settling duration can be read and stretched before use as an ease.</summary>
+    [<Import("spring", "animejs"); ParamObject>]
+    static member spring
+        (?mass: float, ?stiffness: float, ?damping: float, ?velocity: float, ?bounce: float, ?duration: float, ?onComplete: JSAnimation -> unit)
+        : Spring =
+        jsNative
+
     /// <summary>Animates <c>targets</c> with <c>parameters</c>, playing at once unless <c>autoplay</c> is false.</summary>
     [<Import("animate", "animejs")>]
     static member animate(targets: Targets, parameters: Anim) : JSAnimation = jsNative
@@ -49,9 +60,18 @@ type Anime =
     [<Import("scrambleText", "animejs")>]
     static member scramble(?parameters: ScrambleParams) : Value = jsNative
 
-    /// <summary>Resolves once <c>tickable</c> completes.</summary>
+    /// <summary>Resolves with the completed handle.</summary>
     [<Emit("$0.then()")>]
-    static member completion(tickable: #ITickable) : JS.Promise<unit> = jsNative
+    static member completion<'T when 'T :> global.Ranvier.Anime.ICompletionSource>(tickable: 'T) : JS.Promise<'T> = jsNative
+
+    /// <summary>Resolves with the callback result and propagates callback exceptions.</summary>
+    [<Emit("$0.then($1)")>]
+    static member thenResult<'T, 'U when 'T :> global.Ranvier.Anime.ICompletionSource>(tickable: 'T, callback: 'T -> 'U) : JS.Promise<'U> = jsNative
+
+    /// <summary>Adopts the callback's promise when the handle completes.</summary>
+    [<Emit("$0.then($1)")>]
+    static member thenAsync<'T, 'U when 'T :> global.Ranvier.Anime.ICompletionSource>(tickable: 'T, callback: 'T -> JS.Promise<'U>) : JS.Promise<'U> =
+        jsNative
 
 /// <summary>SVG helpers: morphing, line drawing and motion paths.</summary>
 [<Erase>]
@@ -101,9 +121,9 @@ type Waapi =
     static member inline convertEase(ease: float -> float, ?samples: int) : string =
         Waapi.api.convertEase (ease, ?samples = samples)
 
-    /// <summary>Resolves once <c>animation</c> completes.</summary>
-    [<Emit("$0.then()")>]
-    static member completion(animation: WAAPIAnimation) : JS.Promise<unit> = jsNative
+    /// <summary>Resolves with the completed WAAPI animation.</summary>
+    static member inline completion(animation: WAAPIAnimation) =
+        Anime.completion animation
 
 /// <summary>anime's utilities, each imported on its own.</summary>
 [<Erase>]
@@ -134,11 +154,26 @@ type Utils =
 
     /// <summary>A random number in <c>min</c>..<c>max</c>, rounded to <c>decimals</c> places.</summary>
     [<Import("random", "animejs")>]
-    static member random(min: float, max: float, ?decimals: int) : float = jsNative
+    static member random(?min: float, ?max: float, ?decimals: int) : float = jsNative
+
+    /// <summary>A shared random number, or a generator evaluated once per target when requested.</summary>
+    [<Import("random", "animejs")>]
+    static member random(options: RandomOptions) : Value = jsNative
 
     /// <summary>A random number generator seeded with <c>seed</c>, repeating its sequence for the same seed.</summary>
     [<Import("createSeededRandom", "animejs")>]
-    static member seededRandom(seed: int) : System.Func<float, float, int, float> = jsNative
+    static member seededRandom(?seed: float, ?min: float, ?max: float, ?decimals: int) : RandomGenerator = jsNative
+
+    /// <summary>Draws an item using the given generator or the runtime's random source.</summary>
+    [<Import("randomPick", "animejs")>]
+    static member randomPick(items: 'T array, ?random: RandomGenerator) : 'T = jsNative
+
+    [<Import("randomPick", "animejs")>]
+    static member randomPick(items: string, ?random: RandomGenerator) : string = jsNative
+
+    /// <summary>Returns red, green and blue on the byte scale and alpha on the unit scale.</summary>
+    [<Import("parseColor", "animejs")>]
+    static member parseColor(value: string) : float array = jsNative
 
     [<Import("clamp", "animejs")>]
     static member clamp(value: float, min: float, max: float) : float = jsNative
@@ -155,7 +190,7 @@ type Utils =
     [<Import("lerp", "animejs")>]
     static member lerp(start: float, finish: float, amount: float) : float = jsNative
 
-    /// <summary>A frame-rate independent <c>lerp</c> over <c>deltaTime</c> milliseconds.</summary>
+    /// <summary>A frame-rate independent <c>lerp</c> over <c>deltaTime</c> in the engine's current time unit.</summary>
     [<Import("damp", "animejs")>]
     static member damp(start: float, finish: float, deltaTime: float, factor: float) : float = jsNative
 
@@ -192,9 +227,11 @@ type EngineSettings =
     abstract timeUnit: string with get, set
     /// <summary>The number of decimals in rendered values.</summary>
     abstract precision: int with get, set
+    /// <summary>Elapsed time since the previous tick in the configured time unit.</summary>
+    abstract deltaTime: float
     abstract paused: bool
     /// <summary>Advances every running tickable to the current time.</summary>
-    abstract update: unit -> unit
+    abstract update: ?time: float -> unit
     abstract pause: unit -> unit
     abstract resume: unit -> unit
 
@@ -208,3 +245,7 @@ type Engine =
     /// <summary>Advances every running tickable to the current time.</summary>
     static member inline update() =
         Engine.settings.update ()
+
+    /// <summary>Advances the engine to a timestamp in milliseconds on the performance clock.</summary>
+    static member inline update(time: float) =
+        Engine.settings.update time

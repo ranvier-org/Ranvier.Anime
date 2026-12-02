@@ -34,9 +34,27 @@ type Targets =
     static member inline object(target: obj) : Targets =
         Erased.cast target
 
+/// <summary>A spring with a measurable settling duration in the engine's current time unit.</summary>
+[<AllowNullLiteral>]
+type Spring =
+    abstract settlingDuration: float
+    abstract minSettlingDuration: float
+    abstract mass: float with get, set
+    abstract stiffness: float with get, set
+    abstract damping: float with get, set
+    abstract velocity: float with get, set
+    abstract bounce: float with get, set
+    abstract duration: float with get, set
+    abstract ease: progress: float -> float
+    /// <summary>Retunes the spring to settle at the requested duration while preserving its bounce.</summary>
+    abstract stretch: duration: float -> Spring
+
 /// <summary>An easing: a named curve, a parameterised curve, a spring or an F# function of progress.</summary>
 [<Erase>]
 type Ease =
+    static member inline op_Implicit(spring: Spring) : Ease =
+        Erased.cast spring
+
     static member inline linear: Ease = Erased.cast "linear"
     static member inline none: Ease = Erased.cast "none"
     static member inline ``in``: Ease = Erased.cast "in"
@@ -84,15 +102,15 @@ type Ease =
     static member inline inOutElastic: Ease = Erased.cast "inOutElastic"
     static member inline outInElastic: Ease = Erased.cast "outInElastic"
 
-    /// <summary>The power curve <c>in(power)</c>; anime's default power is 1.675.</summary>
+    /// <summary>The power curve <c>in(power)</c>. The default power is 1.68.</summary>
     [<Emit("'in(' + $0 + ')'")>]
     static member inPower(power: float) : Ease = jsNative
 
-    /// <summary>The power curve <c>out(power)</c>; anime's default power is 1.675.</summary>
+    /// <summary>The power curve <c>out(power)</c>. The default power is 1.68.</summary>
     [<Emit("'out(' + $0 + ')'")>]
     static member outPower(power: float) : Ease = jsNative
 
-    /// <summary>The power curve <c>inOut(power)</c>; anime's default power is 1.675.</summary>
+    /// <summary>The power curve <c>inOut(power)</c>. The default power is 1.68.</summary>
     [<Emit("'inOut(' + $0 + ')'")>]
     static member inOutPower(power: float) : Ease = jsNative
 
@@ -139,7 +157,7 @@ type Ease =
 
     /// <summary>A random-walk curve of <c>length</c> segments; <c>randomness</c> scales each segment's deviation.</summary>
     [<Import("irregular", "animejs")>]
-    static member irregular(?length: int, ?randomness: float) : Ease = jsNative
+    static member irregular(?length: int, ?randomness: float, ?seed: float) : Ease = jsNative
 
     /// <summary>A curve computed by <c>f</c>, mapping progress in 0..1 to eased progress.</summary>
     static member inline fn(f: float -> float) : Ease =
@@ -247,7 +265,8 @@ type Value =
             ?delay: Value,
             ?ease: Ease,
             ?modifier: float -> float,
-            ?composition: Composition
+            ?composition: Composition,
+            ?muted: bool
         ) : Value =
         jsNative
 

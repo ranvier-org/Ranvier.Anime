@@ -10,7 +10,11 @@ const bindingModules = ["Css.js", "Params.js", "Reactive.js", "Testing.js"];
 const helpers = /\b(curry\d*|uncurry\d*|partialApply|createObj)\b/g;
 const read = url => readFileSync(url, "utf8");
 const compact = text => text.replace(/\s+/g, "");
-const fixtures = read(new URL("Fixtures.js", generated)).replace(/\r\n/g, "\n");
+const emitted = read(new URL("Fixtures.js", generated)).replace(/\r\n/g, "\n");
+const animeImports = /import \{([^}]+)\} from "animejs"/.exec(emitted)[1];
+const staggerAlias = /\bstagger(?: as (\w+))?\b/.exec(animeImports);
+assert.ok(staggerAlias, "fixtures import stagger from animejs");
+const fixtures = emitted.replace(new RegExp(`\\b${staggerAlias[1] ?? "stagger"}\\b`, "g"), "stagger");
 const surface = read(new URL("Surface.js", generated));
 const body = name => compact(new RegExp(`export function ${name}\\([^)]*\\) \\{\\n([\\s\\S]*?)\\n\\}\\n`).exec(fixtures)[1]);
 
@@ -32,6 +36,7 @@ test("parameters emit an object literal holding only the given arguments", () =>
 
 test("values, staggers and eases emit their anime forms", () => {
   assert.equal(body("mixed"), 'returnanimate(el,{y:"50%",rotate:{from:45},scale:0.9,delay:stagger(20,{start:100,}),});');
+  assert.equal(body("rangePosition"), "returnstagger([200,800],{start:100,});");
   assert.equal(body("spring"), "returnanimate(el,{x:1,ease:spring_1({stiffness:200,}),});");
 });
 

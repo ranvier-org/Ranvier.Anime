@@ -1,11 +1,11 @@
 {
   "bindings": {
-    "raw": 32274,
-    "gzip": 12219
+    "raw": 36024,
+    "gzip": 13945
   },
   "handWritten": {
-    "raw": 32274,
-    "gzip": 12219
+    "raw": 36024,
+    "gzip": 13945
   },
   "deltaGzip": 0,
   "budgetGzip": 64,

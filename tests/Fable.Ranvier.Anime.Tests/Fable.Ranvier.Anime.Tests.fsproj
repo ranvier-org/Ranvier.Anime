@@ -12,6 +12,7 @@
 
     <ItemGroup>
         <Compile Include="Fixtures.fs" />
+        <Compile Include="RuntimeChecks.fs" />
         <Compile Include="Surface.fs" />
         <Compile Include="AnimeChecks.fs" />
         <Compile Include="CssChecks.fs" />

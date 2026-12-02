@@ -17,6 +17,10 @@ type ITickable =
     inherit global.Ranvier.Anime.ITickable
     /// <summary>The total duration across iterations; infinite for an endless loop.</summary>
     abstract duration: float
+    /// <summary>Elapsed time since the previous tick, in the engine's current time unit.</summary>
+    abstract deltaTime: float
+    /// <summary>The timer's mute flag. Set the creation parameter to suppress callbacks and animation writes.</summary>
+    abstract muted: bool with get, set
     abstract iterationDuration: float
     abstract iterationCount: float
     /// <summary>The time since the start; setting it seeks.</summary>
@@ -51,6 +55,8 @@ type ITickable =
     abstract cancel: unit -> unit
     /// <summary>Scales the duration to <c>duration</c>, keeping the relative timing of children and tweens.</summary>
     abstract stretch: duration: float -> unit
+    /// <summary>Restores the original values. Pass false to skip the initial render at time zero.</summary>
+    abstract revert: render: bool -> unit
 
 /// <summary>A timer: callbacks on anime's clock.</summary>
 [<AllowNullLiteral>]
@@ -82,6 +88,7 @@ type JSAnimation =
 [<AllowNullLiteral>]
 type WAAPIAnimation =
     inherit IRevertible
+    inherit global.Ranvier.Anime.ICompletionSource
     abstract duration: float
     abstract currentTime: float with get, set
     abstract progress: float with get, set
@@ -108,11 +115,13 @@ type Timeline =
     inherit ITickable
     inherit global.Ranvier.Anime.ComposedTimeline
     /// <summary>Adds a callback at <c>position</c>, the end of the timeline by default.</summary>
-    abstract call: callback: (Timer -> unit) * ?position: At -> Timeline
+    abstract call: callback: (Timeline -> unit) * ?position: At -> Timeline
     /// <summary>Names <c>position</c>, the end of the timeline by default, as the label <c>name</c>.</summary>
     abstract label: name: string * ?position: At -> Timeline
     /// <summary>Synchronises <c>tickable</c>'s playback with the timeline from <c>position</c>.</summary>
     abstract sync: tickable: ITickable * ?position: At -> Timeline
+    abstract sync: tickables: ITickable array * ?position: At -> Timeline
+    abstract sync: animation: WAAPIAnimation * ?position: At -> Timeline
     /// <summary>Removes the children animating <c>targets</c>, or only their <c>property</c> tweens.</summary>
     abstract remove: targets: Targets * ?property: string -> Timeline
     abstract refresh: unit -> unit

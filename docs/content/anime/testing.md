@@ -6,7 +6,7 @@ description: Deterministic animation tests on a manual anime clock under jsdom a
 
 ## A manual clock under jsdom
 
-Install DOM globals and mock `Date` **before importing anime**: it captures `Date.now`,
+Install DOM globals and mock `performance.now` **before importing anime**: it captures that clock,
 `requestAnimationFrame` and browser detection at import time. Then load the compiled F# checks:
 
 ```js
@@ -19,10 +19,11 @@ globalThis.document = dom.window.document;
 for (const name of ["Node", "Element", "HTMLElement", "SVGElement", "NodeList", "HTMLCollection", "getComputedStyle"])
   globalThis[name] = dom.window[name];
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame = () => 0;
-mock.timers.enable({ apis: ["Date"], now: 1000 });
+let time = 1000;
+mock.method(performance, "now", () => time);
 
 const { checks } = await import("./generated/Checks.js");
-for (const [name, check] of checks) test(name, () => check(ms => mock.timers.tick(ms)));
+for (const [name, check] of checks) test(name, () => check(ms => { time += ms; }));
 ```
 
 Each F# check advances mocked time, ticks the engine and asserts the resulting style:
@@ -77,7 +78,7 @@ holds a complete set of globals for these checks.
 ## Playwright
 
 In a browser, `page.clock` controls the same two inputs. Install the clock, paused, before the page's
-scripts run, so anime captures the controlled `Date` and frame callback:
+scripts run, so anime captures the controlled performance clock and frame callback:
 
 ```js
 const start = new Date("2026-10-21T09:00:00Z").getTime();
@@ -93,29 +94,7 @@ holds the layout's animation, calls `finish ()` on it, then asserts the final bo
 
 ## Bundle costs
 
-Measured with rolldown (minified) and gzip level 9 on anime 4.5.0, importing from `animejs`. anime's
-root imports tree-shake, so a bundle holds the features it calls:
-
-| Entry | gzip |
-| --- | --: |
-| `animate` | 12.2 kB |
-| `createTimeline` | 13.4 kB |
-| `createAnimatable` | 12.6 kB |
-| `createLayout` | 20.6 kB |
-| `createDraggable` | 19.5 kB |
-| `onScroll` + `animate` | 16.5 kB |
-| `splitText` | 3.3 kB |
-| `waapi.animate` | 4.5 kB |
-| `spring` + `animate` | 13.1 kB |
-| everything | 41.0 kB |
-
-What the bindings add, from the committed measurement
-([`bindings-bundle.json`](https://github.com/ranvier-org/Ranvier.Anime/blob/main/docs/research/motion/bindings-bundle.json)),
-checked for drift in CI:
-
-| Entry | Against | Δ gzip | Budget |
-| --- | --- | --: | --: |
-| `Anime.animate (el, Anim (...))` | the same call written in JavaScript | 0 B | 64 B |
+The bindings size check bundles the same animation twice with rolldown, once through the compiled Fable bindings and once through a direct JavaScript import. CI compares their minified, gzipped sizes. See the [measured sizes and permitted overhead](https://github.com/ranvier-org/Ranvier.Anime/blob/main/docs/research/motion/bindings-bundle.json).
 
 - The emitted `Fable.Ranvier.Anime` modules hold no `curry`, `uncurry`, `partialApply` or `createObj`.
 - The bundle cost of the `Ranvier.View.Anime` Motion parts is documented with
