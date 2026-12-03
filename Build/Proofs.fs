@@ -64,7 +64,17 @@ let wsl args =
 
     Cmd.exec
         "wsl.exe"
-        ([ "-d"; distro; "--cd"; root; "--"; "./build.sh"; "proofs" ]
+        ([
+            "-d"
+            distro
+            "--cd"
+            root
+            "--exec"
+            "bash"
+            "-lc"
+            "exec ./build.sh proofs \"$@\""
+            "build.sh"
+         ]
          @ args)
     |> Cmd.env
         "WSLENV"

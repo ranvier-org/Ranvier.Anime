@@ -275,30 +275,36 @@ let main argv =
         Release.commands
 
         command "check" {
+            let solutions = [ "Ranvier.Anime.slnx"; "Ranvier.Anime.Native.slnx" ]
+
+            stage "restore the solution project assets for this host" {
+                for solution in solutions do
+                    cmd $"dotnet restore {solution}"
+            }
+
             stage "check the managed and native solution projects with rfs" {
                 proc {
                     let projects =
-                        [ "Ranvier.Anime.slnx"; "Ranvier.Anime.Native.slnx" ]
+                        solutions
                         |> Seq.collect (fun solution ->
                             System.Xml.Linq.XDocument.Load(solution).Descendants(System.Xml.Linq.XName.Get "Project")
                             |> Seq.map (fun project -> project.Attribute(System.Xml.Linq.XName.Get "Path").Value))
                         |> Seq.distinct
+                        |> String.concat ";"
+                    // A daemon started by an editor can have a different project selection.
+                    let membership =
+                        System.Security.Cryptography.SHA256.HashData (System.Text.Encoding.UTF8.GetBytes projects)
+
+                    let state =
+                        Path.Combine (Spec.root, ".artifacts", "rfs", Convert.ToHexString membership)
 
                     let rfs = if OperatingSystem.IsWindows () then "rfs.exe" else "rfs"
 
-                    for project in projects do
-                        do!
-                            Cmd.exec
-                                rfs
-                                [
-                                    "check"
-                                    "--workspace"
-                                    Spec.root
-                                    "--fail-on-error"
-                                    "--no-downstream"
-                                    project
-                                ]
-                            |> Proc.run
+                    do!
+                        Cmd.exec rfs [ "check"; "--workspace"; Spec.root; "--fail-on-error" ]
+                        |> Cmd.env "RFS_PROJECTS" projects
+                        |> Cmd.env "RFS_STATE_DIR" state
+                        |> Proc.run
                 }
             }
         }
