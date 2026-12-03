@@ -6,6 +6,10 @@ on:
     branches: [main, master]
     paths:
       - 'proofs/**'
+      - 'Build/**'
+      - 'build.sh'
+      - 'Directory.Build.*'
+      - 'nuget.config'
       - 'src/Ranvier.Anime/**'
       - 'src/Ranvier.View.Anime/**'
       - 'global.json'
@@ -13,6 +17,10 @@ on:
   pull_request:
     paths:
       - 'proofs/**'
+      - 'Build/**'
+      - 'build.sh'
+      - 'Directory.Build.*'
+      - 'nuget.config'
       - 'src/Ranvier.Anime/**'
       - 'src/Ranvier.View.Anime/**'
       - 'global.json'
@@ -44,7 +52,7 @@ jobs:
         id: key
         run: |
           key="$(git rev-parse \
-            HEAD:proofs \
+            HEAD:proofs HEAD:Build HEAD:build.sh HEAD:Directory.Build.props HEAD:Directory.Build.targets HEAD:nuget.config \
             HEAD:src/Ranvier.Anime \
             HEAD:src/Ranvier.View.Anime \
             HEAD:global.json \
@@ -103,12 +111,12 @@ jobs:
           opam clean --all-switches --download-cache --logs --repo-cache --untracked
       - name: Audit the proofs
         if: steps.reuse.outputs.hit != 'true'
-        run: bash proofs/check.sh
+        run: ./build.sh proofs check
       - name: Build the Navigator site
         if: steps.reuse.outputs.hit != 'true'
         env:
           PROOFS_BASE_URL: /Ranvier.Anime/proofs/
-        run: bash proofs/site.sh
+        run: ./build.sh proofs site
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.key.outputs.name }}

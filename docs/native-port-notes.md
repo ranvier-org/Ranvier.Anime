@@ -58,22 +58,16 @@ Open `Ranvier.Anime.slnx` in Rider. It contains the library and test project and
 
 `Ranvier.Anime.Native.slnx` contains the independent native host consumer and isolated typed-CSS AOT probe, built against the public package cohort pinned in `Directory.Build.props`. This covers Windows headless CPU smoke; hardware acceleration and broader native feature coverage remain open. See [native integration](docs/native-integration.md) for its commands and scope.
 
-Project operations use Partas.Build 0.8.2 from the public Cloudsmith feed configured in `nuget.config`:
+Run the portable solution and its tests with the native runner.
 
-```powershell
-rtk proxy dotnet fsi build.fsx -- restore
-rtk proxy dotnet fsi build.fsx -- build
-rtk proxy dotnet fsi build.fsx -- test
+```sh
+./build.sh native restore
+./build.sh native build
+./build.sh native test
 ```
 
-For repeated operations, load `.SageFs/init.fsx` into a SageFs bare session rooted in this directory. Its text loads `build.defs.fsx` and binds:
-
-```fsharp
-build ["test"; "--explain"]
-build ["test"]
-```
-
-The command tree is shared with the CLI and returns a structured `RunResult`. Reload the definitions and rebind `build` after editing them. Load the definitions rather than the CLI shim, whose final line exits the process.
+In a SageFs session opened at the repository root, load `.SageFs/init.fsx` and call
+`build ["test"]`. It returns the exit status of the same native runner.
 
 The audit operation uses structural XML checks with --check. Compiler XML validation comes from the real projects: Directory.Build.props enables FS3390 and treats warnings as errors. Avoid the audit script's --compiler mode following the coordinator's reported memory-runaway reproduction; the shared SageFs daemon does not need restarting.
 

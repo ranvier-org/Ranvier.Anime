@@ -1,4 +1,4 @@
-/// <summary>The Navigator site of the Rocq Anime proofs. Run through <c>proofs/site.sh</c>, which compiles the proofs and captures their facts first.</summary>
+/// <summary>The Navigator site of the Rocq Anime proofs. Run through <c>./build.sh proofs site</c>, which compiles the proofs and captures their facts first.</summary>
 module Ranvier.Anime.Proofs.Site
 
 open System

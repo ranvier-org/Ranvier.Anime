@@ -24,17 +24,17 @@ Documentation: <https://ranvier-org.github.io/Ranvier.Anime/>
 - `tests/Fable.Ranvier.Anime.Tests`: the Fable package compiled with Fable and run under jsdom and Chromium.
 - `tests/Portable`: the contract both suites compile.
 - `tests/Ranvier.Anime.NativeSmoke`, `tests/Ranvier.Anime.CssAotProbe`: win-x64 host and NativeAOT probes, run with
-  `build.native.fsx` (see [native integration](docs/native-integration.md)).
+  `./build.sh native` (see [native integration](docs/native-integration.md)).
 - `docs`: the documentation site.
 
 ## Development
 
 ```shell
-dotnet fsi build.fsx -- tools
-dotnet fsi build.fsx -- test                    # every check
-dotnet fsi build.fsx -- test --group native     # Ranvier.Anime on .NET
-dotnet fsi build.fsx -- test --group bindings   # Fable.Ranvier.Anime under jsdom and Chromium
-dotnet fsi build.fsx -- ci                      # every CI gate, then pack
+./build.sh tools
+./build.sh test                    # every check
+./build.sh test --group native     # Ranvier.Anime on .NET
+./build.sh test --group bindings   # Fable.Ranvier.Anime under jsdom and Chromium
+./build.sh ci                      # every CI gate, then pack
 ```
 
 See [CONTRIBUTOR.md](CONTRIBUTOR.md) for local Ranvier references, formatting and releases.

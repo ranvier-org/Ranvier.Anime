@@ -6,7 +6,7 @@ Ranvier.Anime in place of anime.js.
 
 ```sh
 dotnet run --project examples/Ranvier.Motion.Native            # open the app
-dotnet fsi build.fsx motion-example                            # build it and run its page checks in a hidden window
+./build.sh native motion-example                            # build it and run its page checks in a hidden window
 ```
 
 ## What carries over

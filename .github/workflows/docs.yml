@@ -31,7 +31,7 @@ jobs:
           dotnet-version: '10.0.x'
       # Builds the site.
       - name: Generate the documentation
-        run: dotnet fsi build.fsx -- docs
+        run: ./build.sh docs
       # A failure leaves the documentation deployable, without the proofs.
       - name: Add the proofs site
         env:

@@ -20,7 +20,7 @@
     <!--
     Core Ranvier packages (ranvier-org/Ranvier) and CSS packages (ranvier-org/Ranvier.Css). `UseLocalRanvier=true`
     turns the core package references into project references into $(RanvierRoot); `UseLocalRanvierCss=true` does the
-    same for the CSS packages and $(RanvierCssRoot). The `dev local` command of build.fsx writes both
+    same for the CSS packages and $(RanvierCssRoot). The `dev local` command of the Build CLI writes both
     to Local.Build.props.
     -->
     <PropertyGroup>
