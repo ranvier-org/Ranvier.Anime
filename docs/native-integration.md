@@ -12,7 +12,7 @@ build ["native-run"; "-c"; "Release"; "--aot"]    // run the published PE with -
 build ["css-aot-probe"; "-c"; "Release"]          // strict NativeAOT publish of the CSS probe
 ```
 
-The CLI uses the same tree: `rtk proxy dotnet fsi build.fsx -- native-build -c Debug`. Native outputs go to `artifacts/native`; packages restore into the shared repository cache `artifacts/nuget-packages`. Publishes treat ILLink and ILC warnings as errors, and the build additionally fails if the publish log reports a call that will always throw.
+The CLI uses the same tree: `./build.sh native native-build -c Debug`. Native outputs go to `artifacts/native`; packages restore into the shared repository cache `artifacts/nuget-packages`. Publishes treat ILLink and ILC warnings as errors, and the build additionally fails if the publish log reports a call that will always throw.
 
 The smoke host also mounts Ranvier.View templates with the `Motion` parts of `src/Ranvier.View.Anime` on the native page (`MotionViewProbe`, `MotionPartsProbe`) and renders the README templates on the server against twins without parts (`MotionServerProbe`). The same project compiles with Fable over anime.js; `build ["browser"]` runs its jsdom checks (`tests/Ranvier.View.Anime.Browser`). See the project README.
 

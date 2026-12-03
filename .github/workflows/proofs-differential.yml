@@ -10,6 +10,10 @@ on:
       - 'src/Ranvier.View.Anime/**'
       - 'global.json'
       - 'proofs/**'
+      - 'Build/**'
+      - 'build.sh'
+      - 'Directory.Build.*'
+      - 'nuget.config'
       - '.github/workflows/proofs-differential.yml'
   pull_request:
     paths:
@@ -17,6 +21,10 @@ on:
       - 'src/Ranvier.View.Anime/**'
       - 'global.json'
       - 'proofs/**'
+      - 'Build/**'
+      - 'build.sh'
+      - 'Directory.Build.*'
+      - 'nuget.config'
       - '.github/workflows/proofs-differential.yml'
   workflow_dispatch:
 
@@ -42,8 +50,5 @@ jobs:
       - uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: '4.14.2'
-      - name: Build Anime assemblies
-        run: |
-          dotnet build src/Ranvier.View.Anime/Ranvier.View.Anime.fsproj -c Release -p:CopyLocalLockFileAssemblies=true --nologo
       - name: Compare the extracted model and the F# implementation
-        run: opam exec -- bash proofs/differential/run.sh 1000 "${GITHUB_RUN_NUMBER:-1}"
+        run: opam exec -- ./build.sh proofs differential --count 1000 --seed "${GITHUB_RUN_NUMBER:-1}"

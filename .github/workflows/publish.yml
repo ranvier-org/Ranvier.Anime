@@ -45,16 +45,7 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       - name: Require exactly the published package set
-        run: |
-          set -euo pipefail
-          fable="$(grep -oP '(?<=<Version>)[^<]+' src/Fable.Ranvier.Anime/Fable.Ranvier.Anime.fsproj)"
-          native="$(grep -oP '(?<=<Version>)[^<]+' src/Ranvier.Anime/Ranvier.Anime.fsproj)"
-          expected="$(printf '%s\n' "Fable.Ranvier.Anime.$fable.nupkg" "Fable.Ranvier.Anime.Traced.$fable.nupkg" "Ranvier.Anime.$native.nupkg" "Ranvier.Anime.Traced.$native.nupkg" | LC_ALL=C sort)"
-          actual="$(cd bin && ls *.nupkg | LC_ALL=C sort)"
-          if [ "$actual" != "$expected" ]; then
-            printf 'Expected:\n%s\nFound:\n%s\n' "$expected" "$actual" >&2
-            exit 1
-          fi
+        run: ./build.sh publish-artifacts --dry-run
       - name: Authenticate to NuGet with trusted publishing
         id: login
         uses: NuGet/login@v1
@@ -63,4 +54,4 @@ jobs:
       - name: Publish packages validated by CI
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push 'bin/*.nupkg' --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
+        run: ./build.sh publish-artifacts

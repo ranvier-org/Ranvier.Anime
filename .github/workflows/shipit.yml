@@ -41,8 +41,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          dotnet fsi build.fsx -- tools
-          dotnet fsi build.fsx -- shipit github --allow-branch "$RELEASE_BRANCH" --mode pull-request --skip-merge-commit
+          ./build.sh tools
+          ./build.sh shipit github --allow-branch "$RELEASE_BRANCH" --mode pull-request --skip-merge-commit
       # GitHub holds the pull request runs of a pull request opened with GITHUB_TOKEN. The required CI result check
       # comes only from them: approve the held CI run on the release pull request, or close and reopen the pull request,
       # which starts it under your own account. A CI run this workflow dispatches does not report the required check,

@@ -1,11 +1,4 @@
-#I "../../src/Ranvier.View.Anime/bin/Release/net10.0"
-#r "Ranvier.dll"
-#r "Ranvier.Dom.dll"
-#r "Ranvier.Css.dll"
-#r "Ranvier.Css.Dom.dll"
-#r "Ranvier.View.dll"
-#r "Ranvier.Anime.dll"
-#r "Ranvier.View.Anime.dll"
+module Harness
 
 open System
 open System.Collections.Generic

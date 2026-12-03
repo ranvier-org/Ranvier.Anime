@@ -47,3 +47,5 @@ proofs/differential/*.cmi
 proofs/differential/*.cmx
 proofs/differential/*.o
 proofs/conformance/.Expected.*
+
+.artifacts/

@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Each group is a `test --group` shard of build.fsx: the same checks as local development.
+  # Each group is a `test --group` shard of the Build CLI: the same checks as local development.
   tests:
     name: Tests (${{ matrix.group }})
     runs-on: ubuntu-latest
@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: '26'
       - name: Run the same checks as local development
-        run: dotnet fsi build.fsx -- test --group ${{ matrix.group }}
+        run: ./build.sh test --group ${{ matrix.group }}
 
   packages:
     name: Packages
@@ -55,7 +55,7 @@ jobs:
         with:
           node-version: '26'
       - name: Build and pack Ranvier.Anime and Fable.Ranvier.Anime, untraced and traced
-        run: dotnet fsi build.fsx -- pack
+        run: ./build.sh pack
       - uses: actions/upload-artifact@v7
         with:
           name: nuget-packages
@@ -72,8 +72,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet fsi build.fsx -- tools
-      - run: dotnet fsi build.fsx -- format --dry-format --quick
+      - run: ./build.sh tools
+      - run: ./build.sh format --dry-format --quick
 
   versioning:
     name: Version ownership
@@ -84,8 +84,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
       - name: Test the version ownership check
-        run: python3 -I tests/test_versioning.py
+        run: ./build.sh versioning-tests
       - name: Check that ShipIt owns every package version
         env:
           HEAD_REF: ${{ github.head_ref }}
@@ -112,8 +115,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - run: dotnet run --project tests/Ranvier.Anime.Tests -c Release -f net10.0 -p:RanvierTrace=${{ matrix.traced }} -- --filter-test-list Perceptual
-      - run: dotnet fsi tools/color-benchmark.fsx
+      - shell: bash
+        run: ./build.sh color-contracts ${{ matrix.traced && '--traced' || '' }}
+      - shell: bash
+        run: ./build.sh color-benchmark
 
   result:
     name: CI result

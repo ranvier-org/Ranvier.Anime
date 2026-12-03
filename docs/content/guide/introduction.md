@@ -50,8 +50,8 @@ Clone [ranvier-org/Ranvier.Anime](https://github.com/ranvier-org/Ranvier.Anime) 
 runtime and Node.js 26 or later. The same Partas.Build workflows run locally and in CI:
 
 ```bash frame="terminal"
-dotnet fsi build.fsx -- tools
-dotnet fsi build.fsx -- test
+./build.sh tools
+./build.sh test
 ```
 
 See [CONTRIBUTOR.md](https://github.com/ranvier-org/Ranvier.Anime/blob/main/CONTRIBUTOR.md) for the full workflow
