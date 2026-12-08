@@ -216,12 +216,12 @@ module Stages =
 
             stage "clone Ranvier if missing" {
                 when' (not (Directory.Exists root))
-                cmd $"git clone https://github.com/ranvier-org/Ranvier.git {root}"
+                cmd $"git clone https://github.com/ranvier-org/Ranvier.NET.git {root}"
             }
 
             stage "clone CSS if missing" {
                 when' (withCss && not (Directory.Exists cssRoot))
-                cmd $"git clone https://github.com/ranvier-org/Ranvier.Css.git {cssRoot}"
+                cmd $"git clone https://github.com/ranvier-org/Ranvier.Css.NET.git {cssRoot}"
             }
 
             proc {

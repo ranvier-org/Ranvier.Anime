@@ -3,13 +3,13 @@
 
     <PropertyGroup>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
-        <RepositoryUrl>https://github.com/ranvier-org/Ranvier.Anime</RepositoryUrl>
+        <RepositoryUrl>https://github.com/ranvier-org/Ranvier.Anime.NET</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <Authors>shayanhabibi</Authors>
         <Copyright>Copyright (c) 2026 Shayan Habibi</Copyright>
         <PackageIcon>ranvier-icon.png</PackageIcon>
-        <PackageProjectUrl>https://ranvier-org.github.io/Ranvier.Anime/</PackageProjectUrl>
+        <PackageProjectUrl>https://ranvier-org.github.io/Ranvier.Anime.NET/</PackageProjectUrl>
         <PackageReleaseNotes>Pre-1.0 release. The API may change before 1.0.</PackageReleaseNotes>
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
         <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -18,7 +18,7 @@
     </PropertyGroup>
 
     <!--
-    Core Ranvier packages (ranvier-org/Ranvier) and CSS packages (ranvier-org/Ranvier.Css). `UseLocalRanvier=true`
+    Core Ranvier packages (ranvier-org/Ranvier.NET) and CSS packages (ranvier-org/Ranvier.Css.NET). `UseLocalRanvier=true`
     turns the core package references into project references into $(RanvierRoot); `UseLocalRanvierCss=true` does the
     same for the CSS packages and $(RanvierCssRoot). The `dev local` command of the Build CLI writes both
     to Local.Build.props.

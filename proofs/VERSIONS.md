@@ -16,8 +16,8 @@ set `RANVIER_WSL_DISTRO` to use another distribution name.
 spring, and stagger curves, ECMAScript half-ceiling quantization, perceptual Lab/HCL colorimetry and gamut
 projection, MVCC keyframe sibling transactions, three-mode (`None` / `Replace` / `Blend`) tween composition,
 CSS transform caching and partial reversion, scroll and drag physics, FLIP coordinate projection, and
-`Ranvier.View.Anime` motion lifecycle handoffs above the reactive core (`ranvier-org/Ranvier`) and retained
-view layer (`ranvier-org/Ranvier.View`).
+`Ranvier.View.Anime` motion lifecycle handoffs above the reactive core (`ranvier-org/Ranvier.NET`) and retained
+view layer (`ranvier-org/Ranvier.View.NET`).
 
 ## Reproducing the switch
 

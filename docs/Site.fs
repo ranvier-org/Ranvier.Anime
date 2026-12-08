@@ -8,7 +8,7 @@ open Nacara.Theme
 let versions = [ SiteVersion.root "1.0" ]
 
 /// The Rocq proofs of the animation engine and motion parts, deployed at /proofs/ of this site by the Docs workflow.
-let proofs = "https://ranvier-org.github.io/Ranvier.Anime/proofs/"
+let proofs = "https://ranvier-org.github.io/Ranvier.Anime.NET/proofs/"
 
 let theme =
     Theme.defaults
@@ -21,9 +21,9 @@ let theme =
     |> Theme.navbarEnd
         [ // NavbarDynamicWidget Search.trigger
             NavbarDynamicWidget (Versions.switcher (Versions.versions versions Versions.defaults))
-            NavbarIcon ("GitHub", "https://github.com/ranvier-org/Ranvier.Anime", Icons.github)
+            NavbarIcon ("GitHub", "https://github.com/ranvier-org/Ranvier.Anime.NET", Icons.github)
         ]
-    |> Theme.editUrl "https://github.com/ranvier-org/Ranvier.Anime/edit/main/docs"
+    |> Theme.editUrl "https://github.com/ranvier-org/Ranvier.Anime.NET/edit/main/docs"
     |> Theme.footer (Html.p [ Html.text "Built with Nacara" ])
 
 let site =

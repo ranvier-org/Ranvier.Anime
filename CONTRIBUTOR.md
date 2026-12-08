@@ -78,16 +78,16 @@ holds runs started by `GITHUB_TOKEN`; the started CI run reports the required ch
 1. Enable squash merging and allow GitHub Actions to create and approve pull requests in repository Actions
    settings. Require the `CI result` check in branch protection.
 2. Set the Actions variable `NUGET_USER` to your NuGet.org username, or rely on the workflow's default. Create a
-   NuGet trusted publishing policy for `ranvier-org/Ranvier.Anime` and the workflow filename `publish.yml`.
+   NuGet trusted publishing policy for `ranvier-org/Ranvier.Anime.NET` and the workflow filename `publish.yml`.
 3. Enable GitHub Pages with GitHub Actions as the source for the docs workflow.
 
 ### Imported release baseline
 
-`Fable.Ranvier.Anime` moved here from ranvier-org/Ranvier.View at version `0.1.44`, the latest version on NuGet, where it shared a version with
+`Fable.Ranvier.Anime` moved here from ranvier-org/Ranvier.View.NET at version `0.1.44`, the latest version on NuGet, where it shared a version with
 `Ranvier.View.Anime`. NuGet holds earlier versions published from that repository. Do not reset the version or
 attempt to overwrite an existing NuGet version.
 
 When a release requires a newer core, test against a sibling checkout in local-reference mode, publish the core,
 update `RanvierVersion` in `Directory.Build.props`, which holds every sibling package version, then run every gate in package mode. `Ranvier.View.Anime` in
-ranvier-org/Ranvier.View consumes `Fable.Ranvier.Anime` from this repository: release the bindings before a view
+ranvier-org/Ranvier.View.NET consumes `Fable.Ranvier.Anime` from this repository: release the bindings before a view
 release that needs them.

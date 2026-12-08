@@ -19,7 +19,7 @@ npm install animejs@5.0.0
 [Owning and driving animations](reactive.md) covers `Reactive`, and
 [Testing and costs](testing.md) the manual clock and the bundle size. The template parts of
 `Ranvier.View.Anime` are documented with
-[Ranvier.View](https://ranvier-org.github.io/Ranvier.View/view/motion-parts/).
+[Ranvier.View](https://ranvier-org.github.io/Ranvier.View.NET/view/motion-parts/).
 
 ## Animating an element
 

@@ -72,7 +72,7 @@ jsdom has no layout and no Web Animations. `animate`, `Utils.set`, `revert`, ani
 and a layout's `record ()` run as in a browser. `splitText`, `onScroll` and `createDraggable` need
 stubs of `ResizeObserver`, `DOMPoint` and `DOMMatrix`, and a FLIP layout's transforms, which run
 through the Web Animations API, do not move.
-The [bindings suite](https://github.com/ranvier-org/Ranvier.Anime/blob/main/tests/Fable.Ranvier.Anime.Tests/anime.test.mjs)
+The [bindings suite](https://github.com/ranvier-org/Ranvier.Anime.NET/blob/main/tests/Fable.Ranvier.Anime.Tests/anime.test.mjs)
 holds a complete set of globals for these checks.
 
 ## Playwright
@@ -94,8 +94,8 @@ holds the layout's animation, calls `finish ()` on it, then asserts the final bo
 
 ## Bundle costs
 
-The bindings size check bundles the same animation twice with rolldown, once through the compiled Fable bindings and once through a direct JavaScript import. CI compares their minified, gzipped sizes. See the [measured sizes and permitted overhead](https://github.com/ranvier-org/Ranvier.Anime/blob/main/docs/research/motion/bindings-bundle.json).
+The bindings size check bundles the same animation twice with rolldown, once through the compiled Fable bindings and once through a direct JavaScript import. CI compares their minified, gzipped sizes. See the [measured sizes and permitted overhead](https://github.com/ranvier-org/Ranvier.Anime.NET/blob/main/docs/research/motion/bindings-bundle.json).
 
 - The emitted `Fable.Ranvier.Anime` modules hold no `curry`, `uncurry`, `partialApply` or `createObj`.
 - The bundle cost of the `Ranvier.View.Anime` Motion parts is documented with
-  [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/view/motion-testing/#bundle-costs).
+  [Ranvier.View](https://ranvier-org.github.io/Ranvier.View.NET/view/motion-testing/#bundle-costs).

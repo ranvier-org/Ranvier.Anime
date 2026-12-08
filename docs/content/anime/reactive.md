@@ -93,10 +93,10 @@ explicit endpoints in any animation or timeline. Each endpoint keeps the custom 
 marker; numeric tokens in an animation must share a unit suffix. In templates, `Motion.followCss`
 from `Ranvier.View.Anime` is the view attribute for the same animation.
 
-Let [typed CSS expressions](https://ranvier-org.github.io/Ranvier.Css/view/css/#numeric-expressions) consume the variable. The browser updates
+Let [typed CSS expressions](https://ranvier-org.github.io/Ranvier.Css.NET/view/css/#numeric-expressions) consume the variable. The browser updates
 every dependent declaration, including pseudo-elements, as Anime writes the variable. Frames
 bypass signals. Compound expressions are CSS inputs rather than numeric animation endpoints.
-See the [complete component example](https://github.com/ranvier-org/Ranvier.View/blob/main/docs/samples/css-anime/Example.fs).
+See the [complete component example](https://github.com/ranvier-org/Ranvier.View.NET/blob/main/docs/samples/css-anime/Example.fs).
 
 ## `policy`
 
@@ -117,5 +117,5 @@ let honoured (card: TS.Dom.Element) =
 - The first call on a graph runs outside pure derivations, as `onCleanup` does.
 
 The Motion parts read the policy: under `Reduced`, enters and FLIP do not play and exits finish at
-once ([Reduced motion](https://ranvier-org.github.io/Ranvier.View/view/motion-parts/#reduced-motion)). Other animations read it themselves, as
+once ([Reduced motion](https://ranvier-org.github.io/Ranvier.View.NET/view/motion-parts/#reduced-motion)). Other animations read it themselves, as
 `honoured` does.
