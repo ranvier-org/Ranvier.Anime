@@ -1,6 +1,6 @@
 # Ranvier.Anime
 
-Animation for [Ranvier](https://github.com/ranvier-org/Ranvier).
+Animation for [Ranvier](https://github.com/ranvier-org/Ranvier.NET).
 
 | Package | Holds |
 | --- | --- |
@@ -12,9 +12,9 @@ either engine. [`tests/Portable/Surface.fs`](tests/Portable/Surface.fs) is that 
 [the specification](docs/superpowers/specs/2026-11-11-portable-surface.md) describes it.
 
 Motion parts for `Ranvier.View` templates, `Ranvier.View.Anime`, live in
-[ranvier-org/Ranvier.View](https://github.com/ranvier-org/Ranvier.View).
+[ranvier-org/Ranvier.View.NET](https://github.com/ranvier-org/Ranvier.View.NET).
 
-Documentation: <https://ranvier-org.github.io/Ranvier.Anime/>
+Documentation: <https://ranvier-org.github.io/Ranvier.Anime.NET/>
 
 ## Layout
 

@@ -4,7 +4,7 @@ description: Typed anime.js bindings for Fable, with owners and signals from Ran
 toc: false
 ---
 
-Animation for [Ranvier](https://ranvier-org.github.io/Ranvier/).
+Animation for [Ranvier](https://ranvier-org.github.io/Ranvier.NET/).
 
 | Package | Namespace | Holds | Depends on |
 | --- | --- | --- | --- |
